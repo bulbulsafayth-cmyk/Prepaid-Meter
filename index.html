@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prepaid Meter</title>
+<meta name="description" content="Track prepaid electricity meter balance, recharges, daily usage and low-balance warning.">
+<meta name="theme-color" content="#0b5cad">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#eef4fb;color:#10233b}
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:6px 0 14px}
+h1{font-size:24px;margin:0}.sub{color:#5b6b7f;font-size:13px;margin-top:3px}
+.badge{background:#f59e0b;color:#fff;font-size:11px;font-weight:800;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.badge.ok{background:#16a34a}
+.card{background:#fff;border:1px solid #dbe6f3;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(11,92,173,.06)}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stat{background:#fff;border:1px solid #dbe6f3;border-radius:16px;padding:12px}
+.lab{font-size:11px;color:#5b6b7f;font-weight:700;letter-spacing:.04em}.big{font-size:23px;font-weight:800;margin:3px 0}.small{font-size:12px;color:#5b6b7f}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:13px 14px;font-weight:700}
+.primary{background:#0b5cad;color:#fff;width:100%}.secondary{background:#fff;border:1px solid #c9d9ec;color:#10233b;width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #c9d9ec;border-radius:12px;margin:5px 0 12px;background:#fff;color:#10233b}
+label{font-size:13px;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:10px}
+.bar{flex:1;text-align:center}.barfill{background:#3b82f6;border-radius:6px 6px 0 0;min-height:3px;margin:0 auto;width:100%}
+.barlab{font-size:10px;color:#5b6b7f;margin-top:5px;line-height:1.35}
+.hist{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #e6eef7;font-size:14px}
+.hist:last-child{border-bottom:0}
+.warn{background:#fff7e6;border:1px solid #f5c66b;color:#7a4a00;border-radius:14px;padding:12px;margin-bottom:12px;font-size:14px}
+.hidden{display:none!important}
+dialog{border:0;border-radius:18px;padding:0;width:min(94vw,520px);max-height:92vh}
+dialog::backdrop{background:rgba(10,30,55,.45)}
+.dlg{padding:18px;overflow:auto;max-height:92vh}.dlg h2{margin:0 0 12px;font-size:20px}
+.codes{display:grid;grid-template-columns:1fr auto;gap:8px 14px;font-size:14px}
+.codes b{background:#eef4fb;border-radius:8px;padding:2px 9px;text-align:center}
+.ver{text-align:center;color:#8aa0b8;font-size:12px;margin-top:16px}
+a{color:#0b5cad}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>⚡ Prepaid Meter</h1><div class="sub" id="meterLine">Set up your meter to start</div></div>
+  <div class="badge ok hidden" id="lowBadge">LOW BALANCE</div>
+</header>
+
+<section id="setupCard" class="card hidden">
+  <h2 style="margin:0 0 6px">First setup</h2>
+  <p class="small">Enter your own meter details. Your data stays only on your own phone — no account, nothing is sent anywhere.</p>
+  <label>Electricity provider</label>
+  <select id="sProvider">
+    <option selected>BPDB</option><option>DPDC</option><option>DESCO</option><option>NESCO</option>
+    <option>WZPDCO</option><option>Palli Bidyut</option><option>Other</option>
+  </select>
+  <label>Meter number</label><input id="sMeterNo" inputmode="numeric" placeholder="e.g. 01012345678">
+  <label>Name (Home / Shop)</label><input id="sName" placeholder="Home">
+  <label>Current balance (৳) — check on meter, code 801</label><input id="sBalance" type="number" min="0" step="0.01" placeholder="e.g. 342">
+  <label>Low-balance warning below (৳)</label><input id="sThreshold" type="number" min="0" step="1" value="300">
+  <label>Average price per unit (৳, approx)</label><input id="sRate" type="number" min="1" step="0.1" value="9">
+  <button class="primary" id="setupSave">Save &amp; Start</button>
+</section>
+
+<main id="mainUI" class="hidden">
+  <div class="warn hidden" id="lowWarn"></div>
+  <div class="grid" style="margin-bottom:12px">
+    <div class="stat"><div class="lab">BALANCE</div><div class="big" id="stBalance">৳0</div><div class="small" id="stUnits">≈ 0 units left</div></div>
+    <div class="stat"><div class="lab">EST. DAYS LEFT</div><div class="big" id="stDays">—</div><div class="small">at current usage</div></div>
+    <div class="stat"><div class="lab">TODAY</div><div class="big" id="stToday">—</div><div class="small">units used</div></div>
+  </div>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between"><b>Daily usage — last 7 days</b><span class="small" id="avgLine"></span></div>
+    <div class="bars" id="chart"></div>
+    <p class="small" id="chartNote"></p>
+  </section>
+
+  <section class="card">
+    <b>Recharge history</b>
+    <div id="history"></div>
+    <p class="small" id="monthLine"></p>
+  </section>
+
+  <div class="row2" style="margin-bottom:8px">
+    <button class="primary" id="btnRecharge">+ Add Recharge</button>
+    <button class="secondary" id="btnBalance">Update Balance</button>
+  </div>
+  <div class="row2" style="margin-bottom:8px">
+    <button class="secondary" id="btnShare">🔗 Share with Friends</button>
+    <button class="secondary" id="btnSettings">Settings</button>
+  </div>
+  <p class="small" style="text-align:center">Share the link — each friend sets up their own meter, and everyone's data stays only on their own phone.</p>
+
+  <section class="card">
+    <b>BPDB meter codes</b>
+    <p class="small">Type the code on the meter keypad, then press Enter. Codes can differ by meter brand.</p>
+    <div class="codes">
+      <span>Remaining balance</span><b>801</b>
+      <span>Units used this month</span><b>814</b>
+      <span>Last recharge amount</span><b>817</b>
+      <span>Emergency balance check</span><b>810</b>
+      <span>Emergency loan on</span><b>811</b>
+      <span>Meter number</span><b>804</b>
+    </div>
+    <p class="small">BPDB has no live online balance — balance is read on the meter (801). This app keeps the history and does the daily-usage and days-left calculation for you.</p>
+  </section>
+
+  <section class="card">
+    <b>Backup</b>
+    <p class="small">Data is saved on this phone only. Export a backup file before changing phone.</p>
+    <div class="row2">
+      <button class="secondary" id="btnExport">Export Backup</button>
+      <button class="secondary" id="btnImport">Import Backup</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" class="hidden">
+  </section>
+  <button class="secondary hidden" id="btnInstall">📲 Install App</button>
+</main>
+<div class="ver">Prepaid Meter v1.0</div>
+</div>
+
+<dialog id="dlgRecharge"><div class="dlg">
+  <h2>Add Recharge</h2>
+  <label>Paste recharge SMS / token text (optional — auto-fill)</label>
+  <textarea id="rSms" rows="3" placeholder="Paste SMS here…"></textarea>
+  <button class="secondary" id="rParse" style="margin-bottom:12px">Auto-fill from SMS</button>
+  <label>Amount (৳)</label><input id="rAmount" type="number" min="0" step="0.01">
+  <label>Date</label><input id="rDate" type="date">
+  <label>Method</label>
+  <select id="rMethod"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash / Shop</option><option>Other</option></select>
+  <label>Charges (৳, if any)</label><input id="rCharges" type="number" min="0" step="0.01" placeholder="0">
+  <label>Token (optional)</label><input id="rToken" placeholder="20-digit token">
+  <div class="row2"><button class="secondary" data-close>Cancel</button><button class="primary" id="rSave">Save Recharge</button></div>
+</div></dialog>
+
+<dialog id="dlgBalance"><div class="dlg">
+  <h2>Update Balance</h2>
+  <p class="small">Press <b>801</b> on the meter keypad, then Enter. Type the balance shown.</p>
+  <label>Balance now (৳)</label><input id="bAmount" type="number" min="0" step="0.01">
+  <label>Date</label><input id="bDate" type="date">
+  <div class="row2"><button class="secondary" data-close>Cancel</button><button class="primary" id="bSave">Save Balance</button></div>
+</div></dialog>
+
+<dialog id="dlgSettings"><div class="dlg">
+  <h2>Settings</h2>
+  <label>Electricity provider</label>
+  <select id="setProvider"><option>BPDB</option><option>DPDC</option><option>DESCO</option><option>NESCO</option><option>WZPDCO</option><option>Palli Bidyut</option><option>Other</option></select>
+  <label>Meter number</label><input id="setMeterNo">
+  <label>Name</label><input id="setName">
+  <label>Low-balance warning below (৳)</label><input id="setThreshold" type="number" min="0">
+  <label>Average price per unit (৳)</label><input id="setRate" type="number" min="1" step="0.1">
+  <div class="row2"><button class="secondary" data-close>Cancel</button><button class="primary" id="setSave">Save Settings</button></div>
+</div></dialog>
+
+<script>
+"use strict";
+var KEY="prepaidMeterV1";
+var state=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function $(id){return document.getElementById(id)}
+function todayStr(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmt(n){return "৳"+Math.round(n).toLocaleString("en-IN")}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+
+// usage intervals from balance readings, adjusting for recharges between readings
+function intervals(){
+  if(!state)return[];
+  var rs=state.readings.slice().sort(function(a,b){return a.date<b.date?-1:1}),out=[];
+  for(var i=1;i<rs.length;i++){
+    var prev=rs[i-1],cur=rs[i];
+    var days=(new Date(cur.date)-new Date(prev.date))/86400000;
+    if(days<=0)continue;
+    var added=state.recharges.filter(function(r){return r.date>prev.date&&r.date<=cur.date})
+      .reduce(function(s,r){return s+(+r.amount||0)},0);
+    var used=Math.max(0,prev.balance+added-cur.balance);
+    out.push({from:prev.date,to:cur.date,days:days,taka:used,perDay:used/days});
+  }
+  return out;
+}
+function dailyTaka(){
+  var map={};
+  intervals().forEach(function(iv){
+    var d=new Date(iv.from);
+    for(var i=0;i<iv.days;i++){d=new Date(d.getTime()+86400000);var k=todayStr(d);map[k]=(map[k]||0)+iv.perDay;}
+  });
+  return map;
+}
+function render(){
+  var has=!!state;
+  $("setupCard").classList.toggle("hidden",has);
+  $("mainUI").classList.toggle("hidden",!has);
+  if(!has)return;
+  var s=state.settings;
+  $("meterLine").textContent=s.provider+" · Meter "+(s.meterNo||"—")+" · "+(s.name||"Home");
+  var bal=state.balance;
+  $("stBalance").textContent=fmt(bal);
+  $("stUnits").textContent="≈ "+Math.max(0,Math.round(bal/(s.rate||9)))+" units left";
+  var ivs=intervals(),recent=ivs.slice(-4);
+  var burn=recent.length?recent.reduce(function(a,x){return a+x.taka},0)/recent.reduce(function(a,x){return a+x.days},0):0;
+  $("stDays").textContent=burn>0?Math.max(0,Math.floor(bal/burn))+" days":"—";
+  var daily=dailyTaka(),tKey=todayStr();
+  $("stToday").textContent=daily[tKey]!=null?(daily[tKey]/(s.rate||9)).toFixed(1):"—";
+  var low=bal<(s.threshold||300);
+  $("lowBadge").classList.toggle("hidden",!low);
+  $("lowWarn").classList.toggle("hidden",!low);
+  if(low)$("lowWarn").textContent="⚠️ Low balance: "+fmt(bal)+" left"+(burn>0?", about "+Math.max(0,Math.floor(bal/burn))+" days at current usage.":"")+" Please recharge soon.";
+  // chart last 7 days
+  var days=[],max=0;
+  for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=todayStr(d);
+    var units=daily[k]!=null?daily[k]/(s.rate||9):null;days.push({d:d,units:units});if(units&&units>max)max=units;}
+  var names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  $("chart").innerHTML=days.map(function(x){
+    var h=x.units&&max?Math.max(4,Math.round(x.units/max*72)):3;
+    return '<div class="bar"><div class="barfill" style="height:'+h+'px;'+(x.units==null?'background:#d7e3f2':'')+'"></div>'+
+      '<div class="barlab">'+names[x.d.getDay()]+'<br>'+(x.units==null?"—":x.units.toFixed(1))+'</div></div>';
+  }).join("");
+  var known=days.filter(function(x){return x.units!=null});
+  $("avgLine").textContent=known.length?"avg "+(known.reduce(function(a,x){return a+x.units},0)/known.length).toFixed(1)+" units/day":"";
+  $("chartNote").textContent=known.length?"":"Update your balance on two different days and daily usage will appear here.";
+  // history
+  var hist=state.recharges.slice().sort(function(a,b){return a.date<b.date?1:-1});
+  $("history").innerHTML=hist.length?hist.slice(0,10).map(function(r){
+    return '<div class="hist"><span>'+r.date+' · '+r.method+'</span><b>'+fmt(r.amount)+'</b></div>';
+  }).join(""):'<p class="small">No recharge yet.</p>';
+  var mk=tKey.slice(0,7);
+  var mRe=state.recharges.filter(function(r){return r.date.slice(0,7)===mk}).reduce(function(a,r){return a+(+r.amount||0)},0);
+  var mUsed=Object.keys(daily).filter(function(k){return k.slice(0,7)===mk}).reduce(function(a,k){return a+daily[k]},0);
+  $("monthLine").textContent="This month: "+fmt(mRe)+" recharged · "+fmt(mUsed)+" used";
+}
+$("setupSave").onclick=function(){
+  var bal=parseFloat($("sBalance").value);
+  if(isNaN(bal)){alert("Please enter current balance.");return}
+  state={settings:{provider:$("sProvider").value,meterNo:$("sMeterNo").value.trim(),name:$("sName").value.trim()||"Home",
+    threshold:parseFloat($("sThreshold").value)||300,rate:parseFloat($("sRate").value)||9},
+    balance:bal,readings:[{id:uid(),date:todayStr(),balance:bal}],recharges:[]};
+  save();render();
+};
+function openDlg(id){var d=$(id);try{if(d.showModal)d.showModal();else d.setAttribute("open","")}catch(e){d.setAttribute("open","")}}
+function closeDlg(d){try{if(d.close)d.close();else d.removeAttribute("open")}catch(e){d.removeAttribute("open")}}
+document.querySelectorAll("[data-close]").forEach(function(b){b.onclick=function(){closeDlg(b.closest("dialog"))}});
+$("btnRecharge").onclick=function(){$("rDate").value=todayStr();openDlg("dlgRecharge")};
+$("btnBalance").onclick=function(){$("bDate").value=todayStr();openDlg("dlgBalance")};
+$("btnSettings").onclick=function(){
+  var s=state.settings;$("setProvider").value=s.provider;$("setMeterNo").value=s.meterNo;$("setName").value=s.name;
+  $("setThreshold").value=s.threshold;$("setRate").value=s.rate;openDlg("dlgSettings");
+};
+$("setSave").onclick=function(){
+  state.settings={provider:$("setProvider").value,meterNo:$("setMeterNo").value.trim(),name:$("setName").value.trim()||"Home",
+    threshold:parseFloat($("setThreshold").value)||300,rate:parseFloat($("setRate").value)||9};
+  save();closeDlg($("dlgSettings"));render();
+};
+$("rParse").onclick=function(){
+  var t=$("rSms").value;if(!t.trim()){alert("Paste the recharge SMS first.");return}
+  var token=t.match(/\b(?:\d{4}[- ]?){4}\d{4}\b|\b\d{20}\b/);
+  if(token)$("rToken").value=token[0].replace(/[- ]/g,"");
+  var amt=t.match(/(?:recharge|amount|paid|tk|bdt)[^\d]{0,20}([\d,]+(?:\.\d+)?)/i)||t.match(/([\d,]+(?:\.\d+)?)\s*(?:tk|bdt|taka)/i);
+  if(amt)$("rAmount").value=amt[1].replace(/,/g,"");
+  var ch=t.match(/(?:charge|vat|demand)[^\d]{0,20}([\d,]+(?:\.\d+)?)/i);
+  if(ch)$("rCharges").value=ch[1].replace(/,/g,"");
+  var dt=t.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/)||t.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if(dt){var y,m,d;
+    if(dt[1].length===4){y=dt[1];m=dt[2];d=dt[3]}else{y=dt[3];m=dt[2];d=dt[1]}
+    $("rDate").value=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");}
+  if(/bkash/i.test(t))$("rMethod").value="bKash";else if(/nagad/i.test(t))$("rMethod").value="Nagad";
+  else if(/rocket/i.test(t))$("rMethod").value="Rocket";
+  alert("Auto-filled from SMS. Please check the amount, then Save.");
+};
+$("rSave").onclick=function(){
+  var amt=parseFloat($("rAmount").value);
+  if(isNaN(amt)||amt<=0){alert("Please enter recharge amount.");return}
+  state.recharges.push({id:uid(),date:$("rDate").value||todayStr(),amount:amt,method:$("rMethod").value,
+    charges:parseFloat($("rCharges").value)||0,token:$("rToken").value.trim()});
+  state.balance+=amt;save();closeDlg($("dlgRecharge"));render();
+};
+$("bSave").onclick=function(){
+  var bal=parseFloat($("bAmount").value);
+  if(isNaN(bal)||bal<0){alert("Please enter the balance shown on the meter.");return}
+  var date=$("bDate").value||todayStr();
+  state.readings=state.readings.filter(function(r){return r.date!==date});
+  state.readings.push({id:uid(),date:date,balance:bal});
+  if(date>=todayStr())state.balance=bal;
+  save();closeDlg($("dlgBalance"));render();
+};
+$("btnShare").onclick=function(){
+  var url=location.href.split("?")[0].split("#")[0];
+  var data={title:"Prepaid Meter",text:"Prepaid Meter app — track your meter balance, recharge and daily usage. Your data stays on your own phone.",url:url};
+  if(navigator.share){navigator.share(data).catch(function(){})}
+  else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){alert("Link copied:\n"+url)})}
+  else{prompt("Copy this link:",url)}
+};
+$("btnExport").onclick=function(){
+  var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="prepaid-meter-backup.json";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+};
+$("btnImport").onclick=function(){$("importFile").click()};
+$("importFile").onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  f.text().then(function(txt){
+    try{var s=JSON.parse(txt);if(!s.settings||!s.readings)throw 0;state=s;save();render();alert("Backup imported.");}
+    catch(err){alert("This file is not a valid backup.")}
+  });
+};
+var deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredPrompt=e;$("btnInstall").classList.remove("hidden")});
+$("btnInstall").onclick=function(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$("btnInstall").classList.add("hidden")}};
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+render();
+</script>
+</body>
+</html>
