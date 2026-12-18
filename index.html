@@ -63,6 +63,15 @@ a{color:#0b5cad}
   </div>
 </section>
 
+<section id="readingCard" class="card hidden">
+  <h2 style="margin:0 0 6px" id="readingTitle">Meter reading found</h2>
+  <div class="split" id="readingSplit" style="margin-bottom:12px"></div>
+  <div class="row2">
+    <button class="secondary" id="readingDismiss">Not now</button>
+    <button class="primary" id="readingSave">Save reading</button>
+  </div>
+</section>
+
 <section id="setupCard" class="card hidden">
   <h2 style="margin:0 0 6px">First setup</h2>
   <p class="small">Enter your own meter details. Your data stays only on your own phone — no account, nothing is sent anywhere.</p>
@@ -143,7 +152,7 @@ a{color:#0b5cad}
   </section>
   <button class="secondary hidden" id="btnInstall">📲 Install App</button>
 </main>
-<div class="ver">Prepaid Meter v1.2</div>
+<div class="ver">Prepaid Meter v1.3</div>
 </div>
 
 <dialog id="dlgRecharge"><div class="dlg">
@@ -263,8 +272,17 @@ function rechargeSplit(amount,dateStr){
 }
 function monthUnitsUsed(daily){
   var mk=todayStr().slice(0,7);
+  var a=state&&state.monthAnchor;
+  if(a&&a.month===mk&&isFinite(+a.units)){
+    // real meter reading (code 814) anchors the slab position; add only the
+    // estimated usage since the reading date on top of it
+    var sinceTaka=Object.keys(daily).filter(function(k){return k>a.date&&k.slice(0,7)===mk})
+      .reduce(function(x,k){return x+daily[k]},0);
+    var units=+a.units+(sinceTaka>0?sinceTaka/marginalRate(+a.units):0);
+    return {taka:energyCost(units),units:units,anchored:true};
+  }
   var taka=Object.keys(daily).filter(function(k){return k.slice(0,7)===mk})
-    .reduce(function(a,k){return a+daily[k]},0);
+    .reduce(function(x,k){return x+daily[k]},0);
   return {taka:taka,units:unitsForCost(taka)};
 }
 
@@ -371,7 +389,7 @@ $("setupSave").onclick=function(){
   state={settings:{provider:$("sProvider").value,meterNo:$("sMeterNo").value.trim(),name:$("sName").value.trim()||"Home",
     threshold:parseFloat($("sThreshold").value)||300,loadKw:parseFloat($("sLoad").value)||0,meterRent:parseFloat($("sRent").value)||0},
     balance:bal,readings:[{id:uid(),date:todayStr(),balance:bal}],recharges:[]};
-  save();render();showDeep();
+  save();render();showDeep();showReading();
 };
 function openDlg(id){var d=$(id);try{if(d.showModal)d.showModal();else d.setAttribute("open","")}catch(e){d.setAttribute("open","")}}
 function closeDlg(d){try{if(d.close)d.close();else d.removeAttribute("open")}catch(e){d.removeAttribute("open")}}
@@ -533,8 +551,77 @@ $("deepAdd").onclick=function(){
 $("deepDismiss").onclick=function(){
   pendingAdd=null;clearQuery();$("deepCard").classList.add("hidden");
 };
+// ---- balance-reading deep link: ?reading=406.60&monthunits=120.59&date=2026-12-18
+function parseReadingLink(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(!q.has("reading"))return null;
+    var reading=parseFloat(q.get("reading"));
+    var mu=q.has("monthunits")?parseFloat(q.get("monthunits")):null;
+    var date=q.get("date")||todayStr();
+    if(!isFinite(reading)||reading<0)return null;
+    if(mu!=null&&(!isFinite(mu)||mu<0||mu>10000))return null;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(new Date(date+"T00:00:00")))return null;
+    return {reading:reading,monthUnits:mu,date:date};
+  }catch(e){return null}
+}
+var pendingReading=parseReadingLink();
+function readingAlreadySaved(d){
+  if(!state)return false;
+  var hasReading=state.readings.some(function(r){return r.date===d.date&&+r.balance===d.reading});
+  if(!hasReading)return false;
+  if(d.monthUnits==null)return true;
+  var a=state.monthAnchor;
+  return !!(a&&a.month===d.date.slice(0,7)&&+a.units===d.monthUnits&&a.date===d.date);
+}
+function readingLines(d){
+  return "<b>Balance ৳"+d.reading.toFixed(2)+"</b> · "+d.date+"<br>"+
+    (d.monthUnits!=null?"Units used this month: <b>"+d.monthUnits.toFixed(2)+" units</b><br>":"")+
+    "Saving sets your balance to this reading"+
+    (d.monthUnits!=null?" and fixes your slab position at the real meter units.":".");
+}
+function showReading(){
+  var card=$("readingCard");
+  if(!pendingReading||!state){card.classList.add("hidden");return}
+  var d=pendingReading;
+  if(readingAlreadySaved(d)){
+    $("readingTitle").textContent="Reading already saved";
+    $("readingSplit").innerHTML=readingLines(d)+"<br>This reading is already saved — nothing was changed again.";
+    $("readingSave").classList.add("hidden");
+    $("readingDismiss").textContent="OK";
+  }else{
+    $("readingTitle").textContent="Meter reading found";
+    $("readingSplit").innerHTML=readingLines(d);
+    $("readingSave").classList.remove("hidden");
+    $("readingDismiss").textContent="Not now";
+  }
+  card.classList.remove("hidden");
+  if(card.scrollIntoView)card.scrollIntoView({block:"start"});
+}
+$("readingSave").onclick=function(){
+  if(!pendingReading||!state)return;
+  var d=pendingReading;
+  if(readingAlreadySaved(d)){showReading();return}
+  state.readings=state.readings.filter(function(r){return r.date!==d.date});
+  state.readings.push({id:uid(),date:d.date,balance:d.reading});
+  state.balance=d.reading;
+  if(d.monthUnits!=null)state.monthAnchor={month:d.date.slice(0,7),units:d.monthUnits,date:d.date,balance:d.reading};
+  save();clearQuery();pendingReading=null;render();
+  var mu=monthUnitsUsed(dailyTaka());
+  $("readingTitle").textContent="Reading saved \u2713";
+  $("readingSplit").innerHTML="Balance set to <b>৳"+d.reading.toFixed(2)+"</b>"+
+    (d.monthUnits!=null?" · "+d.monthUnits.toFixed(2)+" units this month ("+SLABS[slabIndexAt(mu.units)].name+")":"")+
+    " · \u2248 "+unitsForBalance(state.balance,mu.units).toFixed(1)+" units left.";
+  $("readingSave").classList.add("hidden");
+  $("readingDismiss").textContent="OK";
+  $("readingCard").classList.remove("hidden");
+};
+$("readingDismiss").onclick=function(){
+  pendingReading=null;clearQuery();$("readingCard").classList.add("hidden");
+};
 render();
 showDeep();
+showReading();
 </script>
 </body>
 </html>
