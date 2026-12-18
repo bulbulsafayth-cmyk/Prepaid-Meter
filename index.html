@@ -54,6 +54,15 @@ a{color:#0b5cad}
   <div class="badge ok hidden" id="lowBadge">LOW BALANCE</div>
 </header>
 
+<section id="deepCard" class="card hidden">
+  <h2 style="margin:0 0 6px" id="deepTitle">New recharge found</h2>
+  <div class="split" id="deepSplit" style="margin-bottom:12px"></div>
+  <div class="row2">
+    <button class="secondary" id="deepDismiss">Not now</button>
+    <button class="primary" id="deepAdd">Add to my meter</button>
+  </div>
+</section>
+
 <section id="setupCard" class="card hidden">
   <h2 style="margin:0 0 6px">First setup</h2>
   <p class="small">Enter your own meter details. Your data stays only on your own phone — no account, nothing is sent anywhere.</p>
@@ -134,7 +143,7 @@ a{color:#0b5cad}
   </section>
   <button class="secondary hidden" id="btnInstall">📲 Install App</button>
 </main>
-<div class="ver">Prepaid Meter v1.1</div>
+<div class="ver">Prepaid Meter v1.2</div>
 </div>
 
 <dialog id="dlgRecharge"><div class="dlg">
@@ -362,7 +371,7 @@ $("setupSave").onclick=function(){
   state={settings:{provider:$("sProvider").value,meterNo:$("sMeterNo").value.trim(),name:$("sName").value.trim()||"Home",
     threshold:parseFloat($("sThreshold").value)||300,loadKw:parseFloat($("sLoad").value)||0,meterRent:parseFloat($("sRent").value)||0},
     balance:bal,readings:[{id:uid(),date:todayStr(),balance:bal}],recharges:[]};
-  save();render();
+  save();render();showDeep();
 };
 function openDlg(id){var d=$(id);try{if(d.showModal)d.showModal();else d.setAttribute("open","")}catch(e){d.setAttribute("open","")}}
 function closeDlg(d){try{if(d.close)d.close();else d.removeAttribute("open")}catch(e){d.removeAttribute("open")}}
@@ -456,7 +465,76 @@ var deferredPrompt=null;
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredPrompt=e;$("btnInstall").classList.remove("hidden")});
 $("btnInstall").onclick=function(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$("btnInstall").classList.add("hidden")}};
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+// ---- recharge deep link: ?add=420&energy=401.98&vat=20&rebate=1.98&demand=0&rent=0&date=2026-12-18&seq=40
+function parseDeepLink(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(!q.has("add")||!q.has("energy"))return null;
+    var num=function(k,req){var v=q.get(k);if(v==null||v==="")return req?NaN:0;return parseFloat(v)};
+    var d={amount:num("add",true),energy:num("energy",true),vat:num("vat"),rebate:num("rebate"),
+           demand:num("demand"),rent:num("rent"),date:q.get("date")||todayStr(),seq:q.get("seq")||""};
+    var nums=[d.amount,d.energy,d.vat,d.rebate,d.demand,d.rent];
+    if(nums.some(function(n){return !isFinite(n)||n<0}))return null;
+    if(d.amount<=0||d.energy<=0||d.energy>d.amount+d.rebate+0.01)return null;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||isNaN(new Date(d.date+"T00:00:00")))return null;
+    if(d.seq&&!/^\d+$/.test(d.seq))return null;
+    return d;
+  }catch(e){return null}
+}
+var pendingAdd=parseDeepLink();
+function clearQuery(){try{history.replaceState(null,"",location.pathname)}catch(e){}}
+function deepAlreadyAdded(d){
+  if(!state)return false;
+  return state.recharges.some(function(r){
+    if(d.seq&&r.seq!=null&&String(r.seq)===String(d.seq))return true;
+    if(!d.seq&&r.date===d.date&&+r.amount===d.amount&&r.net!=null&&+r.net===d.energy)return true;
+    return false;
+  });
+}
+function showDeep(){
+  var card=$("deepCard");
+  if(!pendingAdd||!state){card.classList.add("hidden");return}
+  var d=pendingAdd;
+  var lines="<b>Recharge ৳"+d.amount.toFixed(2)+"</b> · "+d.date+"<br>"+
+    "VAT: −৳"+d.vat.toFixed(2)+"<br>"+
+    (d.demand>0?"Demand charge: −৳"+d.demand.toFixed(2)+"<br>":"")+
+    (d.rent>0?"Meter rent: −৳"+d.rent.toFixed(2)+"<br>":"")+
+    (d.rebate>0?"Prepaid rebate: +৳"+d.rebate.toFixed(2)+"<br>":"")+
+    "<b>Energy balance to add: ৳"+d.energy.toFixed(2)+"</b>";
+  if(deepAlreadyAdded(d)){
+    $("deepTitle").textContent="Already added";
+    $("deepSplit").innerHTML=lines+"<br>This recharge is already in your history — nothing was added again.";
+    $("deepAdd").classList.add("hidden");
+    $("deepDismiss").textContent="OK";
+  }else{
+    $("deepTitle").textContent="New recharge found";
+    $("deepSplit").innerHTML=lines;
+    $("deepAdd").classList.remove("hidden");
+    $("deepDismiss").textContent="Not now";
+  }
+  card.classList.remove("hidden");
+  if(card.scrollIntoView)card.scrollIntoView({block:"start"});
+}
+$("deepAdd").onclick=function(){
+  if(!pendingAdd||!state)return;
+  var d=pendingAdd;
+  if(deepAlreadyAdded(d)){showDeep();return}
+  state.recharges.push({id:uid(),date:d.date,amount:d.amount,method:"BPDB",
+    charges:+(d.vat+d.demand+d.rent).toFixed(2),token:"",
+    vat:d.vat,demand:d.demand,rent:d.rent,rebate:d.rebate,net:d.energy,seq:d.seq});
+  state.balance+=d.energy;
+  save();clearQuery();pendingAdd=null;render();
+  $("deepTitle").textContent="Recharge added ✓";
+  $("deepSplit").innerHTML="<b>৳"+d.energy.toFixed(2)+"</b> energy balance added to your meter. New balance: <b>"+fmt(state.balance)+"</b>";
+  $("deepAdd").classList.add("hidden");
+  $("deepDismiss").textContent="OK";
+  $("deepCard").classList.remove("hidden");
+};
+$("deepDismiss").onclick=function(){
+  pendingAdd=null;clearQuery();$("deepCard").classList.add("hidden");
+};
 render();
+showDeep();
 </script>
 </body>
 </html>
