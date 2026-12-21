@@ -97,6 +97,11 @@ a{color:#0b5cad}
     <div class="stat"><div class="lab">TODAY</div><div class="big" id="stToday">—</div><div class="small">units used</div></div>
   </div>
 
+  <section class="card" id="adviceCard">
+    <b>Recharge advice</b>
+    <div id="adviceBody" style="margin-top:6px;font-size:14px;line-height:1.8"></div>
+  </section>
+
   <section class="card">
     <div style="display:flex;justify-content:space-between"><b>Daily usage — last 7 days</b><span class="small" id="avgLine"></span></div>
     <div class="bars" id="chart"></div>
@@ -109,6 +114,13 @@ a{color:#0b5cad}
     <table class="slab"><thead><tr><th>Slab</th><th>Rate</th><th class="r">Used</th><th class="r">Cost</th></tr></thead>
     <tbody id="slabBody"></tbody></table>
     <p class="small" id="slabNote"></p>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>Monthly report</b>
+    <select id="reportMonth" style="width:auto;margin:0;padding:8px 10px"></select></div>
+    <div id="reportBody" style="margin-top:8px"></div>
+    <button class="secondary" id="btnReportShare" style="margin-top:10px">Share report as picture</button>
   </section>
 
   <section class="card">
@@ -152,7 +164,7 @@ a{color:#0b5cad}
   </section>
   <button class="secondary hidden" id="btnInstall">📲 Install App</button>
 </main>
-<div class="ver">Prepaid Meter v1.3</div>
+<div class="ver">Prepaid Meter v1.4</div>
 </div>
 
 <dialog id="dlgRecharge"><div class="dlg">
@@ -309,6 +321,142 @@ function dailyTaka(){
   });
   return map;
 }
+
+var MONTH_NAMES=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function monthLabel(mk){var p=mk.split("-");return MONTH_NAMES[+p[1]-1]+" "+p[0]}
+function prevMonthKey(mk){var p=mk.split("-"),y=+p[0],m=+p[1]-1;if(m===0){m=12;y--}return y+"-"+String(m).padStart(2,"0")}
+function daysInMonth(mk){var p=mk.split("-");return new Date(+p[0],+p[1],0).getDate()}
+// units used in a given month: real 814 anchor when available, else estimate
+function monthUnitsFor(mk,daily){
+  var a=state&&state.monthAnchor;
+  if(a&&a.month===mk&&isFinite(+a.units)){
+    var sinceTaka=Object.keys(daily).filter(function(k){return k>a.date&&k.slice(0,7)===mk})
+      .reduce(function(x,k){return x+daily[k]},0);
+    var units=+a.units+(sinceTaka>0?sinceTaka/marginalRate(+a.units):0);
+    return {units:units,taka:energyCost(units),anchored:true};
+  }
+  var taka=Object.keys(daily).filter(function(k){return k.slice(0,7)===mk})
+    .reduce(function(x,k){return x+daily[k]},0);
+  return {units:unitsForCost(taka),taka:taka,anchored:false};
+}
+function slabRows(units){
+  var curIdx=slabIndexAt(units);
+  return SLABS.map(function(sl,i){
+    var used,cost;
+    if(sl.lifeline){if(units<=50){used=units;cost=units*sl.rate}else{used=null;cost=null}}
+    else if(units<=50){used=0;cost=0}
+    else{used=Math.max(0,Math.min(units,sl.to)-sl.from);cost=used*sl.rate}
+    return {name:sl.name,rate:sl.rate,used:used,cost:cost,cur:i===curIdx};
+  });
+}
+// recent daily usage in units/day
+function unitsPerDay(mu){
+  var ivs=intervals(),recent=ivs.slice(-4);
+  var burn=recent.length?recent.reduce(function(a,x){return a+x.taka},0)/recent.reduce(function(a,x){return a+x.days},0):0;
+  if(burn>0)return burn/marginalRate(mu.units);
+  var a=state&&state.monthAnchor,mk=todayStr().slice(0,7);
+  if(a&&a.month===mk&&+a.units>0)return +a.units/Math.max(1,+a.date.slice(8,10));
+  if(mu.units>0)return mu.units/Math.max(1,new Date().getDate());
+  return 0;
+}
+function fmtDate(d){return d.getDate()+" "+MONTH_NAMES[d.getMonth()]}
+function adviceData(){
+  var daily=dailyTaka(),mu=monthUnitsUsed(daily),upd=unitsPerDay(mu),bal=state.balance;
+  if(!(upd>0))return null;
+  var unitsLeft=unitsForBalance(bal,mu.units);
+  var daysLeft=unitsLeft/upd;
+  var runOut=new Date();runOut.setDate(runOut.getDate()+Math.ceil(daysLeft));
+  var mk=todayStr().slice(0,7);
+  var remainDays=Math.max(0,daysInMonth(mk)-new Date().getDate());
+  var needUnits=upd*remainDays;
+  var needCost=Math.max(0,energyCost(mu.units+needUnits)-energyCost(mu.units));
+  var extra=Math.max(0,needCost-bal);
+  var suggest=0,suggestDate=null;
+  if(extra>0){
+    // gross recharge that yields `extra` energy after VAT 5% and 0.5% rebate
+    var gross=extra*105/100/1.005;
+    suggest=Math.max(100,Math.ceil(gross/50)*50);
+    suggestDate=new Date(runOut.getTime()-86400000);
+    if(suggestDate<new Date())suggestDate=new Date();
+  }
+  return {bal:bal,unitsLeft:unitsLeft,daysLeft:daysLeft,runOut:runOut,remainDays:remainDays,
+          needCost:needCost,extra:extra,suggest:suggest,suggestDate:suggestDate,upd:upd};
+}
+function renderAdvice(){
+  var a=adviceData(),box=$("adviceBody");
+  if(!a){box.innerHTML='<span class="small">Save a meter reading (801 balance + 814 month units) and recharge advice will appear here.</span>';return}
+  var html="Balance <b>"+fmt(a.bal)+"</b> · about <b>"+Math.floor(a.daysLeft)+" days</b> left (runs out around <b>"+fmtDate(a.runOut)+"</b>)<br>";
+  if(a.extra<=0){
+    html+="✅ Your balance should cover the rest of this month — no recharge needed now.";
+  }else{
+    html+="To reach month end you need about <b>"+fmt(a.extra)+"</b> more energy.<br>"+
+      '<span style="display:inline-block;margin-top:4px;background:#0b5cad;color:#fff;border-radius:10px;padding:8px 14px;font-weight:700">Recharge '+fmt(a.suggest)+" by "+fmtDate(a.suggestDate)+"</span>";
+  }
+  box.innerHTML=html;
+}
+var reportMonth=null;
+function reportMonths(){
+  var set={},mk=todayStr().slice(0,7);set[mk]=1;
+  (state.recharges||[]).forEach(function(r){set[r.date.slice(0,7)]=1});
+  (state.readings||[]).forEach(function(r){set[r.date.slice(0,7)]=1});
+  if(state.monthAnchor)set[state.monthAnchor.month]=1;
+  return Object.keys(set).filter(function(k){return /^\d{4}-\d{2}$/.test(k)}).sort().reverse();
+}
+function reportData(mk){
+  if(!/^\d{4}-\d{2}$/.test(mk||""))mk=todayStr().slice(0,7);
+  var daily=dailyTaka(),mu=monthUnitsFor(mk,daily);
+  var recs=state.recharges.filter(function(r){return r.date.slice(0,7)===mk});
+  var recharged=recs.reduce(function(a,r){return a+(+r.amount||0)},0);
+  var charges=recs.reduce(function(a,r){return a+(+r.vat||0)+(+r.demand||0)+(+r.rent||0)},0);
+  var isCurrent=mk===todayStr().slice(0,7),proj=null;
+  if(isCurrent){
+    var upd=unitsPerDay(mu),remain=Math.max(0,daysInMonth(mk)-new Date().getDate());
+    if(upd>0){var pu=mu.units+upd*remain;proj={units:pu,cost:energyCost(pu)+charges};}
+  }
+  var pmk=prevMonthKey(mk),pmu=monthUnitsFor(pmk,daily);
+  var pRe=state.recharges.filter(function(r){return r.date.slice(0,7)===pmk})
+    .reduce(function(a,r){return a+(+r.amount||0)},0);
+  var prev=(pmu.units>0||pRe>0)?{mk:pmk,units:pmu.units,cost:pmu.taka,recharged:pRe}:null;
+  return {mk:mk,units:mu.units,energyCost:mu.taka,anchored:mu.anchored,rows:slabRows(mu.units),
+          recharged:recharged,charges:charges,proj:proj,prev:prev,isCurrent:isCurrent};
+}
+function renderReport(){
+  var months=reportMonths();
+  if(!reportMonth||months.indexOf(reportMonth)<0)reportMonth=todayStr().slice(0,7);
+  $("reportMonth").innerHTML=months.map(function(m){
+    return '<option value="'+m+'"'+(m===reportMonth?" selected":"")+">"+monthLabel(m)+"</option>"}).join("");
+  var r=reportData(reportMonth);
+  var html='<div class="grid" style="text-align:center;margin-bottom:8px">'+
+    '<div class="stat"><div class="big">'+r.units.toFixed(2)+'</div><div class="small">units used'+(r.anchored?" (meter)":" (est.)")+'</div></div>'+
+    '<div class="stat"><div class="big">'+fmt(r.energyCost)+'</div><div class="small">energy cost</div></div>'+
+    '<div class="stat"><div class="big">'+fmt(r.recharged)+'</div><div class="small">recharged</div></div></div>'+
+    '<table class="slab"><thead><tr><th>Slab</th><th>Rate</th><th class="r">Units</th><th class="r">Cost</th></tr></thead><tbody>'+
+    r.rows.map(function(row){
+      return '<tr'+(row.cur?' class="cur"':'')+'><td>'+row.name+'</td><td>৳'+row.rate.toFixed(2)+'</td>'+
+      '<td class="r">'+(row.used==null?"—":row.used.toFixed(2))+'</td>'+
+      '<td class="r">'+(row.cost==null?"—":"৳"+row.cost.toFixed(2))+'</td></tr>'}).join("")+
+    '<tr><td>Demand + rent + VAT</td><td></td><td class="r">—</td><td class="r">৳'+r.charges.toFixed(2)+'</td></tr>'+
+    '</tbody></table>';
+  if(r.proj)html+='<p class="small">Month-end projection: ~'+r.proj.units.toFixed(0)+' units · ~'+fmt(r.proj.cost)+' total</p>';
+  if(r.prev){
+    var du=r.units-r.prev.units,dc=r.energyCost-r.prev.cost;
+    html+='<p class="small">Vs '+monthLabel(r.prev.mk)+': '+(du>=0?"+":"")+du.toFixed(1)+' units · '+(dc>=0?"+":"−")+fmt(Math.abs(dc))+' energy cost</p>';
+  }
+  $("reportBody").innerHTML=html;
+}
+function reportLines(r){
+  var lines=["Prepaid Meter — Monthly Report",monthLabel(r.mk)+(r.isCurrent?" (so far)":""),"",
+    "Units used: "+r.units.toFixed(2)+(r.anchored?" (meter reading)":" (estimate)"),
+    "Energy cost: ৳"+r.energyCost.toFixed(2),
+    "Recharged: "+fmt(r.recharged),
+    "Demand + rent + VAT: ৳"+r.charges.toFixed(2),""];
+  r.rows.forEach(function(row){
+    if(row.used!=null&&row.used>0)lines.push(row.name+"  "+row.used.toFixed(2)+" units  ৳"+row.cost.toFixed(2));
+  });
+  if(r.proj)lines.push("","Month-end projection: ~"+r.proj.units.toFixed(0)+" units · ~"+fmt(r.proj.cost)+" total");
+  if(r.prev)lines.push("Vs "+monthLabel(r.prev.mk)+": "+r.prev.units.toFixed(1)+" units · ৳"+r.prev.cost.toFixed(2));
+  return lines;
+}
 function render(){
   var has=!!state;
   $("setupCard").classList.toggle("hidden",has);
@@ -381,6 +529,8 @@ function render(){
     return '<tr'+(i===curIdx?' class="cur"':'')+'><td>'+sl.name+'</td><td>৳'+sl.rate.toFixed(2)+'</td>'+
       '<td class="r">'+(used==null?"—":used.toFixed(0))+'</td><td class="r">'+(cost==null?"—":"৳"+cost.toFixed(2))+'</td></tr>';
   }).join("");
+  renderAdvice();
+  renderReport();
   $("slabNote").textContent="* Lifeline only if the whole month stays at 50 units or less. Plus demand charge ৳"+DEMAND_PER_KW+"/kW load (your load "+(+s.loadKw||0)+" kW = "+fmt((+s.loadKw||0)*DEMAND_PER_KW)+"/month), meter rent "+fmt(+s.meterRent||0)+"/month, VAT 5%, prepaid rebate 0.5%. BERC home rate from June 2026.";
 }
 $("setupSave").onclick=function(){
@@ -618,6 +768,31 @@ $("readingSave").onclick=function(){
 };
 $("readingDismiss").onclick=function(){
   pendingReading=null;clearQuery();$("readingCard").classList.add("hidden");
+};
+$("reportMonth").onchange=function(){reportMonth=$("reportMonth").value;renderReport()};
+$("btnReportShare").onclick=function(){
+  var r=reportData(reportMonth),lines=reportLines(r);
+  try{
+    var c=document.createElement("canvas");c.width=720;c.height=120+lines.length*34;
+    var x=c.getContext("2d");if(!x)throw 0;
+    x.fillStyle="#ffffff";x.fillRect(0,0,c.width,c.height);
+    x.fillStyle="#0b5cad";x.fillRect(0,0,c.width,84);
+    x.fillStyle="#ffffff";x.font="bold 30px sans-serif";x.fillText("⚡ Prepaid Meter",32,54);
+    x.fillStyle="#10233b";x.font="24px sans-serif";
+    lines.slice(1).forEach(function(line,i){x.fillText(line,32,140+i*34)});
+    c.toBlob(function(blob){
+      if(!blob){alert(lines.join("\n"));return}
+      var file=null;
+      try{file=new File([blob],"prepaid-meter-report-"+r.mk+".png",{type:"image/png"})}catch(e){}
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:"Prepaid Meter Monthly Report"}).catch(function(){});
+      }else{
+        var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+        a.download="prepaid-meter-report-"+r.mk+".png";a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+      }
+    },"image/png");
+  }catch(e){alert(lines.join("\n"))}
 };
 render();
 showDeep();
