@@ -84,6 +84,11 @@ a{color:#0b5cad}
 <section id="setupCard" class="card hidden">
   <h2 style="margin:0 0 6px">First setup</h2>
   <p class="small">Enter your own meter details. Your data stays only on your own phone — no account, nothing is sent anywhere.</p>
+  <div class="split"><b>Where to find these:</b><br>
+  • <b>Meter number</b> — printed on the meter / meter card, or type <b>804</b> + Enter on the meter keypad.<br>
+  • <b>Current balance</b> — type <b>801</b> + Enter on the meter.<br>
+  • <b>Units used this month</b> — type <b>814</b> + Enter (you will enter this after setup).<br>
+  • <b>Sanctioned load (kW)</b> — on your meter card / electricity bill / recharge receipt (home is usually 1–3 kW).</div>
   <label>Electricity provider</label>
   <select id="sProvider">
     <option selected>BPDB</option><option>DPDC</option><option>DESCO</option><option>NESCO</option>
@@ -105,6 +110,29 @@ a{color:#0b5cad}
     <div class="stat"><div class="lab">EST. DAYS LEFT</div><div class="big" id="stDays">—</div><div class="small">at current usage</div></div>
     <div class="stat"><div class="lab">TODAY</div><div class="big" id="stToday">—</div><div class="small">units used</div></div>
   </div>
+
+  <div class="warn hidden" id="reminderBanner"></div>
+
+  <section class="card" id="todayReadingCard">
+    <b>Today's reading</b>
+    <p class="small" style="margin:6px 0 10px">Type <b>801</b> + Enter on the meter for balance, and <b>814</b> + Enter for units used this month. Enter both — slab, days-left and recharge advice update at once.</p>
+    <div class="row2">
+      <div><label>Balance (৳) — code 801</label><input id="tBalance" type="number" min="0" step="0.01" placeholder="e.g. 277.50"></div>
+      <div><label>Month units — code 814</label><input id="tUnits" type="number" min="0" step="0.01" placeholder="e.g. 135.78"></div>
+    </div>
+    <button class="primary" id="btnTodayReading">Save reading</button>
+    <div class="small hidden" id="todayReadingDone" style="margin-top:8px"></div>
+    <button class="secondary" id="btnReminder" style="margin-top:8px">Remind me every 5 days</button>
+    <p class="small" id="reminderNote" style="margin:6px 0 0">Best-effort reminder when you open the app — the meter itself cannot send balance to the phone.</p>
+  </section>
+
+  <section class="card" id="quickRechargeCard">
+    <b>Add a recharge quickly</b>
+    <p class="small" style="margin:6px 0 10px">After recharging, paste the recharge SMS — amount and charges fill in for you to check and save. Nothing is fetched automatically.</p>
+    <button class="primary" id="btnPasteSms">Paste recharge SMS</button>
+    <a id="bpdbCheckLink" href="https://web.bpdbprepaid.gov.bd/en/token-check" target="_blank" rel="noopener" style="display:block;text-decoration:none;margin-top:8px"><button class="secondary" type="button">Check recharge on BPDB site</button></a>
+    <p class="small hidden" id="bpdbCheckNote" style="margin:6px 0 0">Online recharge check is available for BPDB meters.</p>
+  </section>
 
   <section class="card" id="adviceCard">
     <b>Recharge advice</b>
@@ -173,7 +201,7 @@ a{color:#0b5cad}
   </section>
   <button class="secondary hidden" id="btnInstall">📲 Install App</button>
 </main>
-<div class="ver">Prepaid Meter v1.5</div>
+<div class="ver">Prepaid Meter v1.6</div>
 </div>
 
 <dialog id="dlgRecharge"><div class="dlg">
@@ -238,6 +266,7 @@ function migrate(){
   if(s.meterRent==null||isNaN(+s.meterRent))s.meterRent=40;
   if(!state.readings)state.readings=[];
   if(!state.recharges)state.recharges=[];
+  if(!state.reminder)state.reminder={optIn:false,lastShown:""};
 }
 migrate();
 // energy cost (৳) of `units` used in a month, slab by slab
@@ -538,6 +567,14 @@ function render(){
     return '<tr'+(i===curIdx?' class="cur"':'')+'><td>'+sl.name+'</td><td>৳'+sl.rate.toFixed(2)+'</td>'+
       '<td class="r">'+(used==null?"—":used.toFixed(0))+'</td><td class="r">'+(cost==null?"—":"৳"+cost.toFixed(2))+'</td></tr>';
   }).join("");
+  var lastR=state.readings.slice().sort(function(a,b){return a.date<b.date?-1:1}).pop();
+  $("tBalance").placeholder=lastR?("last: "+(+lastR.balance).toFixed(2)):"e.g. 277.50";
+  $("tUnits").placeholder=(state.monthAnchor&&state.monthAnchor.month===mk)?("last: "+(+state.monthAnchor.units).toFixed(2)):"e.g. 135.78";
+  var isBpdb=(s.provider==="BPDB");
+  $("bpdbCheckLink").classList.toggle("hidden",!isBpdb);
+  $("bpdbCheckNote").classList.toggle("hidden",isBpdb);
+  $("btnReminder").textContent=state.reminder&&state.reminder.optIn?"✓ 5-day reminder on":"Remind me every 5 days";
+  checkReminder();
   renderAdvice();
   renderReport();
   $("slabNote").textContent="* Lifeline only if the whole month stays at 50 units or less. Plus demand charge ৳"+DEMAND_PER_KW+"/kW load (your load "+(+s.loadKw||0)+" kW = "+fmt((+s.loadKw||0)*DEMAND_PER_KW)+"/month), meter rent "+fmt(+s.meterRent||0)+"/month, VAT 5%, prepaid rebate 0.5%. BERC home rate from June 2026.";
@@ -894,6 +931,66 @@ $("btnReportShare").onclick=function(){
       }
     },"image/png");
   }catch(e){alert(lines.join("\n"))}
+};
+var reminderShownThisLoad=false;
+function lastReadingDate(){
+  if(!state||!state.readings.length)return null;
+  return state.readings.map(function(r){return r.date}).sort().pop();
+}
+function reminderDue(){
+  var last=lastReadingDate();if(!last)return false;
+  var days=(new Date(todayStr()+"T00:00:00")-new Date(last+"T00:00:00"))/86400000;
+  return days>5;
+}
+function checkReminder(){
+  var banner=$("reminderBanner");
+  if(!state||!reminderDue()){banner.classList.add("hidden");return}
+  var today=todayStr();
+  if(state.reminder.lastShown===today&&!reminderShownThisLoad){banner.classList.add("hidden");return}
+  banner.textContent="⏰ Time to update your meter reading (801 + 814) — last reading was "+lastReadingDate()+".";
+  banner.classList.remove("hidden");
+  if(state.reminder.lastShown!==today){
+    state.reminder.lastShown=today;save();
+    if(state.reminder.optIn&&"Notification" in window&&Notification.permission==="granted"){
+      try{
+        if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+          navigator.serviceWorker.ready.then(function(reg){
+            if(reg.showNotification)reg.showNotification("Prepaid Meter",{body:"Time to update your meter reading (801 + 814)."});
+          }).catch(function(){});
+        }else{new Notification("Prepaid Meter",{body:"Time to update your meter reading (801 + 814)."});}
+      }catch(e){}
+    }
+  }
+  reminderShownThisLoad=true;
+}
+$("btnReminder").onclick=function(){
+  if(!state)return;
+  state.reminder.optIn=true;save();render();
+  if("Notification" in window&&Notification.permission==="default"){
+    Notification.requestPermission().then(function(){checkReminder()}).catch(function(){});
+  }else{checkReminder();}
+  alert("Reminder on. When you open the app and your last reading is more than 5 days old, the app will remind you to enter 801 + 814.");
+};
+$("btnTodayReading").onclick=function(){
+  if(!state)return;
+  var bal=parseFloat($("tBalance").value),units=parseFloat($("tUnits").value);
+  if(!isFinite(bal)||bal<0||!isFinite(units)||units<0){
+    alert("Please enter both numbers from the meter: balance (801) and month units (814). Both must be 0 or more.");return}
+  var date=todayStr();
+  state.readings=state.readings.filter(function(r){return r.date!==date});
+  state.readings.push({id:uid(),date:date,balance:bal});
+  state.balance=bal;
+  state.monthAnchor={month:date.slice(0,7),units:units,date:date,balance:bal};
+  save();render();
+  var mu=monthUnitsUsed(dailyTaka());
+  var done=$("todayReadingDone");
+  done.textContent="✓ Reading saved — balance ৳"+bal.toFixed(2)+" · "+units.toFixed(2)+" units this month ("+SLABS[slabIndexAt(mu.units)].name+") · ≈ "+unitsForBalance(bal,mu.units).toFixed(1)+" units left.";
+  done.classList.remove("hidden");
+  $("tBalance").value="";$("tUnits").value="";
+};
+$("btnPasteSms").onclick=function(){
+  $("rDate").value=todayStr();showSplit();openDlg("dlgRecharge");
+  setTimeout(function(){try{$("rSms").focus()}catch(e){}},50);
 };
 render();
 showDeep();
