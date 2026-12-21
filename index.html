@@ -72,6 +72,15 @@ a{color:#0b5cad}
   </div>
 </section>
 
+<section id="syncCard" class="card hidden">
+  <h2 style="margin:0 0 6px" id="syncTitle">Fix everything in one tap</h2>
+  <div class="split" id="syncSplit" style="margin-bottom:12px"></div>
+  <div class="row2">
+    <button class="secondary" id="syncDismiss">Not now</button>
+    <button class="primary" id="syncFix">Fix everything</button>
+  </div>
+</section>
+
 <section id="setupCard" class="card hidden">
   <h2 style="margin:0 0 6px">First setup</h2>
   <p class="small">Enter your own meter details. Your data stays only on your own phone — no account, nothing is sent anywhere.</p>
@@ -164,7 +173,7 @@ a{color:#0b5cad}
   </section>
   <button class="secondary hidden" id="btnInstall">📲 Install App</button>
 </main>
-<div class="ver">Prepaid Meter v1.4</div>
+<div class="ver">Prepaid Meter v1.5</div>
 </div>
 
 <dialog id="dlgRecharge"><div class="dlg">
@@ -539,7 +548,7 @@ $("setupSave").onclick=function(){
   state={settings:{provider:$("sProvider").value,meterNo:$("sMeterNo").value.trim(),name:$("sName").value.trim()||"Home",
     threshold:parseFloat($("sThreshold").value)||300,loadKw:parseFloat($("sLoad").value)||0,meterRent:parseFloat($("sRent").value)||0},
     balance:bal,readings:[{id:uid(),date:todayStr(),balance:bal}],recharges:[]};
-  save();render();showDeep();showReading();
+  save();render();showDeep();showReading();showSync();
 };
 function openDlg(id){var d=$(id);try{if(d.showModal)d.showModal();else d.setAttribute("open","")}catch(e){d.setAttribute("open","")}}
 function closeDlg(d){try{if(d.close)d.close();else d.removeAttribute("open")}catch(e){d.removeAttribute("open")}}
@@ -769,6 +778,98 @@ $("readingSave").onclick=function(){
 $("readingDismiss").onclick=function(){
   pendingReading=null;clearQuery();$("readingCard").classList.add("hidden");
 };
+
+// ---- one-link sync: ?sync=<url-safe base64 JSON {r:[[seq,date,gross,energy,vat,rebate,demand,rent],...],reading:{balance,monthunits,date}}>
+function parseSyncLink(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(!q.has("sync"))return null;
+    var b=q.get("sync").replace(/-/g,"+").replace(/_/g,"/");
+    while(b.length%4)b+="=";
+    var data=JSON.parse(decodeURIComponent(escape(atob(b))));
+    if(!data||!Array.isArray(data.r)||!data.r.length||data.r.length>24)return null;
+    var recharges=[];
+    for(var i=0;i<data.r.length;i++){
+      var a=data.r[i];
+      if(!Array.isArray(a)||a.length<8)return null;
+      var d={seq:String(a[0]),date:String(a[1]),amount:+a[2],energy:+a[3],vat:+a[4],rebate:+a[5],demand:+a[6],rent:+a[7]};
+      var nums=[d.amount,d.energy,d.vat,d.rebate,d.demand,d.rent];
+      if(nums.some(function(n){return !isFinite(n)||n<0}))return null;
+      if(d.amount<=0||d.energy<=0||d.energy>d.amount+d.rebate+0.01)return null;
+      if(!/^\d+$/.test(d.seq))return null;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||isNaN(new Date(d.date+"T00:00:00")))return null;
+      recharges.push(d);
+    }
+    var reading=null;
+    if(data.reading!=null){
+      var r=data.reading;
+      reading={reading:+r.balance,monthUnits:(r.monthunits==null?null:+r.monthunits),date:String(r.date||todayStr())};
+      if(!isFinite(reading.reading)||reading.reading<0)return null;
+      if(reading.monthUnits!=null&&(!isFinite(reading.monthUnits)||reading.monthUnits<0||reading.monthUnits>10000))return null;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(reading.date)||isNaN(new Date(reading.date+"T00:00:00")))return null;
+    }
+    return {recharges:recharges,reading:reading};
+  }catch(e){return null}
+}
+var pendingSync=parseSyncLink();
+function syncAllDone(){
+  if(!pendingSync||!state)return false;
+  var allR=pendingSync.recharges.every(function(d){return deepAlreadyAdded(d)});
+  var rd=!pendingSync.reading||readingAlreadySaved(pendingSync.reading);
+  return allR&&rd;
+}
+function showSync(){
+  var card=$("syncCard");
+  if(!pendingSync||!state){card.classList.add("hidden");return}
+  var lines=pendingSync.recharges.map(function(d){
+    return (deepAlreadyAdded(d)?"✓ Already added":"• To add")+" — Recharge <b>৳"+d.amount.toFixed(2)+"</b> · "+d.date+" (energy ৳"+d.energy.toFixed(2)+")";
+  });
+  if(pendingSync.reading){
+    var r=pendingSync.reading;
+    lines.push((readingAlreadySaved(r)?"✓ Already saved":"• To save")+" — Balance <b>৳"+r.reading.toFixed(2)+"</b>"+
+      (r.monthUnits!=null?" · "+r.monthUnits.toFixed(2)+" units this month":"")+" · "+r.date);
+  }
+  if(syncAllDone()){
+    $("syncTitle").textContent="Everything is already fixed ✓";
+    $("syncSplit").innerHTML=lines.join("<br>")+"<br>Nothing was added again.";
+    $("syncFix").classList.add("hidden");
+    $("syncDismiss").textContent="OK";
+  }else{
+    $("syncTitle").textContent="Fix everything in one tap";
+    $("syncSplit").innerHTML=lines.join("<br>");
+    $("syncFix").classList.remove("hidden");
+    $("syncDismiss").textContent="Not now";
+  }
+  card.classList.remove("hidden");
+  if(card.scrollIntoView)card.scrollIntoView({block:"start"});
+}
+$("syncFix").onclick=function(){
+  if(!pendingSync||!state)return;
+  var added=0;
+  pendingSync.recharges.forEach(function(d){
+    if(deepAlreadyAdded(d))return;
+    state.recharges.push({id:uid(),date:d.date,amount:d.amount,method:"BPDB",
+      charges:+(d.vat+d.demand+d.rent).toFixed(2),token:"",
+      vat:d.vat,demand:d.demand,rent:d.rent,rebate:d.rebate,net:d.energy,seq:d.seq});
+    state.balance+=d.energy;added++;
+  });
+  var r=pendingSync.reading;
+  if(r&&!readingAlreadySaved(r)){
+    state.readings=state.readings.filter(function(x){return x.date!==r.date});
+    state.readings.push({id:uid(),date:r.date,balance:r.reading});
+    state.balance=r.reading;
+    if(r.monthUnits!=null)state.monthAnchor={month:r.date.slice(0,7),units:r.monthUnits,date:r.date,balance:r.reading};
+  }
+  save();clearQuery();pendingSync=null;render();
+  $("syncTitle").textContent="All fixed ✓";
+  $("syncSplit").innerHTML=(added?added+" recharge(s) added. ":"")+"Balance: <b>"+fmt(state.balance)+"</b>";
+  $("syncFix").classList.add("hidden");
+  $("syncDismiss").textContent="OK";
+  $("syncCard").classList.remove("hidden");
+};
+$("syncDismiss").onclick=function(){
+  pendingSync=null;clearQuery();$("syncCard").classList.add("hidden");
+};
 $("reportMonth").onchange=function(){reportMonth=$("reportMonth").value;renderReport()};
 $("btnReportShare").onclick=function(){
   var r=reportData(reportMonth),lines=reportLines(r);
@@ -797,6 +898,7 @@ $("btnReportShare").onclick=function(){
 render();
 showDeep();
 showReading();
+showSync();
 </script>
 </body>
 </html>
