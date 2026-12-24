@@ -321,7 +321,7 @@ function blankState(){return{groups:{...BUILTIN_GROUPS},ledgers:{},stock:{},godo
 let dbp=new Promise((res,rej)=>{const r=indexedDB.open("sheba-accounts-prime",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbGet(k){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}
 async function idbSet(k,v){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv","readwrite").objectStore("kv").put(v,k);q.onsuccess=()=>res(1);q.onerror=()=>res(0)})}
-let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>idbSet(company,S),250)}
+let saveT=null,_dataVer=0;function save(){_dataVer++;clearTimeout(saveT);saveT=setTimeout(()=>idbSet(company,S),250)}
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
  ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
@@ -881,19 +881,22 @@ function vfKeyHandler(e){
 
 /* ---------- ledgers / chart (table format) ---------- */
 let chartFilter={q:"",group:""};let chartSel=0,chartShownNames=[];
-function ledgerTotals(){ /* opening / debit / credit / closing per ledger, up to period end */
+let _ltCache={key:"",t:null};
+function ledgerTotals(){ /* cached: recomputing over lakhs of vouchers on every search keystroke froze D-A-L search */
+ const key=company+"|"+period.to+"|"+_dataVer+"|"+S.vouchers.length+"|"+Object.keys(S.ledgers).length;
+ if(_ltCache.key===key&&_ltCache.t)return _ltCache.t;
  const t={};for(const n in S.ledgers)t[n]={opening:+S.ledgers[n].opening||0,dr:0,cr:0};
  for(const v of S.vouchers){if(v.date>period.to)continue;
   for(const e of v.entries){if(!t[e.ledger])t[e.ledger]={opening:0,dr:0,cr:0};
    if(e.amount<0)t[e.ledger].dr+=-e.amount;else t[e.ledger].cr+=e.amount}}
  for(const n in t)t[n].closing=t[n].opening-t[n].dr+t[n].cr;
- return t}
+ _ltCache={key,t};return t}
 let chartMode="search";
 function viewChart(){chartSel=0;const groups=[...new Set(Object.values(S.ledgers).map(l=>l.parent||"Suspense A/c"))].sort();
  $("main").innerHTML=head(chartMode==="alter"?"Accounts Ledger Alter":"Chart of Accounts",Object.keys(S.ledgers).length.toLocaleString()+" ledgers • closing as on "+period.to+(chartMode==="alter"?" • click a ledger to alter":""))+`
  <div class="card"><div class="filterbar noprint">
  <label>SEARCH LEDGER<input id="chartQ" class="inp" style="width:280px" placeholder="Type ledger name…" value="${esc(chartFilter.q)}"
-  oninput="chartFilter.q=this.value;chartSel=0;clearTimeout(window._ct);window._ct=setTimeout(renderChartRows,250)" onkeydown="chartKey(event)"></label>
+  oninput="chartFilter.q=this.value;chartSel=0;clearTimeout(window._ct);window._ct=setTimeout(renderChartRows,120)" onkeydown="chartKey(event)"></label>
  <label>GROUP<select id="chartGroup" class="inp" onchange="chartFilter.group=this.value;renderChartRows()">
   <option value="">All Groups</option>${groups.map(g=>`<option ${g===chartFilter.group?"selected":""}>${esc(g)}</option>`).join("")}</select></label>
  <button class="btn" onclick="ledgerForm()">+ Create Ledger</button>
@@ -909,7 +912,7 @@ function renderChartRows(){const body=$("chartBody");if(!body)return;
   .filter(n=>(!q||n.toLowerCase().includes(q))&&(!chartFilter.group||(S.ledgers[n].parent||"Suspense A/c")===chartFilter.group))
   .sort((a,b)=>{const ga=S.ledgers[a].parent||"",gb=S.ledgers[b].parent||"";
    return ga<gb?-1:ga>gb?1:(a<b?-1:a>b?1:0)});
- const shown=names.slice(0,1000);chartShownNames=shown;
+ const shown=names.slice(0,300);chartShownNames=shown;
  if(chartSel>=shown.length)chartSel=Math.max(0,shown.length-1);
  body.innerHTML=shown.map((n,i)=>{const t=totals[n]||{opening:0,dr:0,cr:0,closing:0};
   const js=esc(n).replace(/\\/g,"\\\\").replace(/'/g,"\'");
@@ -929,7 +932,7 @@ function renderChartRows(){const body=$("chartBody");if(!body)return;
  <th class="r">Dr ${fmt(cDr)}<br>Cr ${fmt(cCr)}</th><th class="noprint"></th></tr>`;
  $("chartCount").textContent=names.length.toLocaleString()+" ledgers shown";
  const selRow=body.querySelector("tr.sel");if(selRow&&document.activeElement&&document.activeElement.id==="chartQ")selRow.scrollIntoView({block:"nearest"});
- $("chartNote").textContent=chartMode==="alter"?"Click a ledger (or press Enter) to alter name, group and opening balance. Renaming updates voucher references.":names.length>1000?"Showing first 1,000 rows — use Search or Group filter to narrow. Totals above cover all "+names.length.toLocaleString()+" filtered ledgers.":"Click a row to open the ledger statement."}
+ $("chartNote").textContent=chartMode==="alter"?"Click a ledger (or press Enter) to alter name, group and opening balance. Renaming updates voucher references.":names.length>300?"Showing first 300 rows — use Search or Group filter to narrow. Totals above cover all "+names.length.toLocaleString()+" filtered ledgers.":"Click a row to open the ledger statement."}
 function ledgerForm(name){const l=name?S.ledgers[name]:{name:"",parent:"Sundry Debtors",opening:0};
  const groups=[...new Set([...Object.keys(BUILTIN_GROUPS),...Object.keys(S.groups)])].filter(g=>g!=="Primary").sort();
  openModal(`<h2>${name?"Alter":"Create"} Ledger</h2>
@@ -1917,20 +1920,26 @@ document.addEventListener("keydown",e=>{
  if(map[e.key]){e.preventDefault();map[e.key]()}
  if(e.key==="Escape"){if($("modal").innerHTML)closeModal();else if(view==="gateway")quitDialog();else go("gateway")}});
 /* ---------- Tally-style keyboard menu navigation (D-A-L etc.) ---------- */
-function openLedgerSearch(){chartMode="search";chartFilter={q:"",group:""};go("chart");
- setTimeout(()=>{const q=$("chartQ");if(q){q.focus();q.select()}},60)}
+function focusChartQ(){[0,60,200,500].forEach(ms=>setTimeout(()=>{const q=$("chartQ");if(q&&document.activeElement!==q){q.focus();q.select()}},ms))}
+function openLedgerSearch(){chartMode="search";chartFilter={q:"",group:""};go("chart");focusChartQ()}
 function openVoucherDirect(){const ok=["Contra","Payment","Receipt","Journal","Sales","Purchase","Credit Note","Debit Note"];
  let t="Contra";try{const last=localStorage.getItem("sap-last-vch-type");if(ok.includes(last))t=last}catch(e){}
  voucherForm(t)}
 function voucherMenu(){openVoucherDirect()}
-function openLedgerAlter(){chartMode="alter";chartFilter={q:"",group:""};go("chart");
- setTimeout(()=>{const q=$("chartQ");if(q){q.focus();q.select()}},60)}
-function chartKey(e){
+function openLedgerAlter(){chartMode="alter";chartFilter={q:"",group:""};go("chart");focusChartQ()}
+function chartKey(e){e.stopPropagation();
+ if(e.key==="Escape"){e.preventDefault();go("gateway");return}
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
   chartSel=Math.min(Math.max(chartSel+(e.key==="ArrowDown"?1:-1),0),Math.max(0,chartShownNames.length-1));
   renderChartRows()}
  else if(e.key==="Enter"){e.preventDefault();const n=chartShownNames[chartSel]||chartShownNames[0];
   if(n)(chartMode==="alter"?ledgerForm:ledgerStatement)(n)}}
+document.addEventListener("keydown",e=>{
+ if(view!=="chart"||$("modal").innerHTML||e.ctrlKey||e.metaKey||e.altKey)return;
+ const t=e.target,typing=t&&t.closest&&t.closest("input,textarea,select,[contenteditable]");
+ if(typing||e.key.length!==1)return;
+ const q=$("chartQ");if(!q)return;
+ e.preventDefault();q.focus();chartFilter.q+=e.key;q.value=chartFilter.q;chartSel=0;renderChartRows()},true);
 const SEQ_ACTIONS={"DAL":()=>openLedgerSearch(),
  "DT":()=>go("trial"),"DB":()=>go("bs"),"DP":()=>go("pl"),"DS":()=>go("stock"),
  "DD":()=>go("daybook"),"DIMI":()=>viewStockAnalysis(),"IIA":()=>go("stockalter"),
@@ -1965,7 +1974,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.4";
+const APP_VERSION="2.4.5";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
