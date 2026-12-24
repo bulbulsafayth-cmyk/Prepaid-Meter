@@ -1,7 +1,6 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "file": "app.html",
-  "size": 62123,
-  "sha256": "e12356f6dc12303b57cc1fb747e9e038f087992255896d7bf96e62d8e071ef89",
-  "released": "2026-12-24"
+  "size": 81057,
+  "sha256": "95eba49bae63d622219c648f14389b170cd8b82c8fa226aca4e8c6f24a5f927a"
 }
