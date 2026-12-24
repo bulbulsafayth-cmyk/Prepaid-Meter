@@ -379,7 +379,7 @@ function alterMenu(){openModal(`<h2>Alter</h2>
  ${[["Accounts Ledger Alter (A-L-A)","openLedgerAlter()"],["Accounts Group Alter (A-G-A)","go('groupalter')"],["Stock Item Alter (I-I-A)","go('stockalter')"],["Chart of Accounts (D-A-L)","openLedgerSearch()"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function moreReports(){openModal(`<h2>Display More Reports</h2>
- ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Cash / Bank Book","viewReportHub('cashbank')"],["Group Summary","viewReportHub('group')"],["Sales Register","viewReportHub('salesreg')"],["Purchase Register","viewReportHub('purchasereg')"],["Outstanding / Due","go('outstanding')"],["Ageing Analysis","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Funds Flow","viewReportHub('fundsflow')"],["Banking Activities","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["VAT (Mushak) Summary — Estimate","viewReportHub('vat')"],["TDS / VDS Summary — Estimate","viewReportHub('tds')"],["Smart Dashboard","go('dashboard')"],["Edit Log","go('editlog')"],["Verify Data","viewReportHub('verify')"]]
+ ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Cash / Bank Book (D-A-C)","cbSummary()"],["Group Summary","viewReportHub('group')"],["Sales Register","viewReportHub('salesreg')"],["Purchase Register","viewReportHub('purchasereg')"],["Outstanding / Due","go('outstanding')"],["Ageing Analysis","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Funds Flow","viewReportHub('fundsflow')"],["Banking Activities","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["VAT (Mushak) Summary — Estimate","viewReportHub('vat')"],["TDS / VDS Summary — Estimate","viewReportHub('tds')"],["Smart Dashboard","go('dashboard')"],["Edit Log","go('editlog')"],["Verify Data","viewReportHub('verify')"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function quitApp(){if(confirm("Quit Sheba Apex? Your data is saved on this PC.")){try{window.close()}catch(e){}toast("You can close this window now. Data is saved.")}}
 function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
@@ -435,7 +435,7 @@ function shareMenu(){openModal(`<h2>Share (M)</h2>
 function helpModal(){openModal(`<h2>Help — Shortcuts (F1)</h2>
  <table><tr><th>Key</th><th>Action</th></tr>
  ${[["F2","Period / Date"],["F3","Company"],["F4–F9","Contra / Payment / Receipt / Journal / Sales / Purchase"],
- ["D-A-L","Ledger (Chart of Accounts)"],["D-I-M-I","Stock Item Analysis"],["I-I-A","Stock Item Alter"],
+ ["D-A-L","Ledger (Chart of Accounts)"],["D-A-C","Cash/Bank Book"],["D-I-M-I","Stock Item Analysis"],["I-I-A","Stock Item Alter"],
  ["A-G-A","Accounts Group Alter"],["A-L-A","Accounts Ledger Alter"],["D-T / D-B / D-P / D-S / D-D","Trial Balance / Balance Sheet / Profit & Loss / Stock / Day Book"],
  ["Alt+F","Find in masters and transactions"],["Alt+G","Go To"],["Alt+K/Y/Z/O/E/M/P","Company / Data / Exchange / Import / Export / Share / Print"],
  ["↑ ↓ + Enter","Gateway menu navigation"],["Esc","Back / Gateway"]]
@@ -1972,7 +1972,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.6";
+const APP_VERSION="2.4.7";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2891,4 +2891,316 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&_drillStack.length){e.preventDefault();e.stopPropagation();_drillStack.pop()()}
  }},true);
 
-</script></body></html>
+</script><script>
+/* v2.4.7 D-A-C Cash/Bank Book: Cash/Bank Summary -> Group Summary -> Ledger Monthly -> Ledger Vouchers */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.cb-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.cb-tbl td,.cb-tbl th{padding:2px 8px;border:0;background:transparent!important;text-align:left}
+.cb-tbl td.r,.cb-tbl th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cb-tbl .cbrow{cursor:pointer}.cb-tbl .cbrow.cbsel td{background:#f2c14e!important;color:#10222e}
+.cb-tbl .cbrow:focus{outline:none}
+.cb-grp td{font-weight:700}.cb-grp td.r{border-bottom:1px solid #8ec9ec}
+.cb-led td:first-child{padding-left:26px;font-style:italic}
+.cb-box3{min-width:470px}.cb-box3 .bd span{flex:1}.cb-box3 .bd span:last-child{flex:1.15}
+.cb-vhead{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #b9d2e2;font-size:13px}
+.cb-vfoot{margin-top:auto;border-top:1px solid #8ec9ec;padding:4px 10px;text-align:right;font-size:13px}
+.cb-vfoot .cl{font-weight:700;border-top:1px solid #8ec9ec;padding-top:2px}
+.cb-more{color:#dc2626;text-align:right;font-size:12px;padding:2px 10px}
+.cb-side button.dis{color:#9ca3af;cursor:default}.cb-side button b{color:#b91c1c;font-weight:700}
+.cb-chart{margin:6px 8px 2px}.cb-cond td{padding-top:0;padding-bottom:0;font-size:12px}
+@media print{.cb-side{display:none}}`;document.head.appendChild(st);
+
+let cb={level:'summary',group:'',ledger:'',from:'',to:'',sel:0,rows:[],condensed:false,back:null};
+let cbReturn=false;
+const _cbCache={};
+function cbGroups(){
+ const totals=ledgerTotals(); // cached closing balances as on period.to
+ const defs=[['Cash-in-hand','Cash-in-Hand'],['Bank Accounts','Bank Accounts']];
+ return defs.map(([label,key])=>{
+  const ledgers=Object.keys(S.ledgers)
+   .filter(n=>groupChain(S.ledgers[n].parent||'').includes(key))
+   .sort((a,b)=>a.localeCompare(b))
+   .map(n=>({name:n,bal:(totals[n]||{}).closing||0}));
+  return{label,key,ledgers,bal:ledgers.reduce((s,r)=>s+r.bal,0)}});
+}
+function cbSide(items){return `<div class="prime-side cb-side noprint">${items.map(i=>
+ `<button class="${i[2]?'dis':''}" ${i[1]?`onclick="${i[1]}"`:''}>${i[0]}</button>`).join('')}</div>`}
+function cbShell(title,boxTop,from,to,inner,grand,side,boxHtml){
+ return `<div class="prime-wrap"><div class="prime-main"><div class="erp">
+ <div class="erp-strip"><span>${esc(title)}</span><span class="co">${esc(company.toUpperCase())}</span><span class="ctrl">Ctrl + M</span></div>
+ <div class="erp-head"><div class="erp-part">Particulars</div>
+ <div class="erp-box${boxHtml?' cb-box3':''}">${boxTop?`<div style="font-style:italic;padding-top:2px">${esc(boxTop)}</div>`:''}
+ <div class="bn">${esc(company.toUpperCase())}</div><div class="bp">${_fmtPeriod(from,to)}</div>
+ ${boxHtml||`<div class="bc">Closing Balance</div><div class="bd"><span>Debit</span><span>Credit</span></div>`}
+ </div></div>${inner}${grand||''}</div></div>${side||''}</div>
+ <div class="prime-bottom noprint"><span><b>Q</b>: Quit</span><span><b>Enter</b>: Drill Down</span><span><b>Esc</b>: Back</span><span><b>F2</b>: Period</span><span><b>F3</b>: Company</span></div>`}
+function cbGrand(dr,cr){return `<div class="erp-grand"><span class="gl">Grand Total</span><span class="ga">${dr?fmt(dr):''}</span><span class="ga">${cr?fmt(cr):''}</span></div>`}
+function cbAmt(b){return `<td class="r" style="width:190px">${b<-0.005?fmt(-b):''}</td><td class="r" style="width:190px">${b>0.005?fmt(b):''}</td>`}
+function cbBind(){document.querySelectorAll('.cbrow').forEach((tr,i)=>{
+ const act=()=>{cb.sel=i;cbEnter()};
+ tr.onclick=act;tr.onmouseenter=()=>{cb.sel=i;cbHi()};tr.onkeydown=e=>{if(e.key==='Enter')act()}});
+ cbHi()}
+function cbHi(){document.querySelectorAll('.cbrow').forEach((r,i)=>r.classList.toggle('cbsel',i===cb.sel));
+ const r=document.querySelectorAll('.cbrow')[cb.sel];if(r)r.focus({preventScroll:true})}
+
+function cbSummary(){
+ view='cashbank';cb.level='summary';cb.from=period.from;cb.to=period.to;
+ stripTitle('Cash/Bank Summary',company);
+ const groups=cbGroups();cb.rows=[];let body='',dr=0,cr=0;
+ groups.forEach(g=>{
+  cb.rows.push({kind:'group',group:g.label});
+  body+=`<tr class="cbrow cb-grp" tabindex="0"><td>${esc(g.label)}</td>${cbAmt(g.bal)}</tr>`;
+  if(!cb.condensed)g.ledgers.forEach(r=>{cb.rows.push({kind:'ledger',name:r.name,group:g.label});
+   body+=`<tr class="cbrow cb-led" tabindex="0"><td>${esc(r.name)}</td>${cbAmt(r.bal)}</tr>`});
+  if(g.bal<0)dr+=-g.bal;else cr+=g.bal});
+ if(cb.sel>=cb.rows.length)cb.sel=Math.max(0,cb.rows.length-1);
+ $('main').innerHTML=cbShell('Cash/Bank Summary','Bank Accounts',cb.from,cb.to,
+  `<table class="cb-tbl"><tbody>${body||'<tr><td class="muted">No Cash/Bank ledgers found.</td></tr>'}</tbody></table>`,
+  cbGrand(dr,cr),
+  cbSide([[`<b>F1</b>: ${cb.condensed?'Detailed':'Condensed'}`,'cbToggleCond()'],
+   ['<b>F2</b>: Period','periodModal()'],['<b>F3</b>: Company','companyModal()'],
+   ['<b>F4</b>: Ledger','openLedgerSearch()'],['<b>P</b>: Print','window.print()'],
+   ['<b>Q</b>: Quit',"go('gateway')"]]));
+ cbBind();window.scrollTo(0,0);
+}
+function cbGroupSummary(label){
+ view='cashbank';cb.level='group';cb.group=label;cb.sel=0;
+ stripTitle('Group Summary',company);
+ const g=cbGroups().find(x=>x.label===label)||{ledgers:[]};
+ cb.rows=g.ledgers.map(r=>({kind:'ledger',name:r.name,group:label}));
+ let dr=0,cr=0;g.ledgers.forEach(r=>r.bal<0?dr+=-r.bal:cr+=r.bal);
+ const body=g.ledgers.map(r=>`<tr class="cbrow" tabindex="0"><td>${esc(r.name)}</td>${cbAmt(r.bal)}</tr>`).join('');
+ $('main').innerHTML=cbShell('Group Summary',label,period.from,period.to,
+  `<table class="cb-tbl"><tbody>${body||'<tr><td class="muted">No ledgers in this group.</td></tr>'}</tbody></table>`,
+  cbGrand(dr,cr),
+  cbSide([['<b>F2</b>: Period','periodModal()'],['<b>F3</b>: Company','companyModal()'],
+   ['<b>F4</b>: Ledger','openLedgerSearch()'],['<b>P</b>: Print','window.print()'],
+   ['<b>Q</b>: Quit','cbBack()']]));
+ cbBind();window.scrollTo(0,0);
+}
+function cbMonthlyData(name,from,to){
+ const key=[company,name,from,to,_dataVer,S.vouchers.length].join('|');
+ if(_cbCache[key])return _cbCache[key];
+ let opening=(S.ledgers[name]?+S.ledgers[name].opening||0:0);
+ const months={};
+ for(const v of S.vouchers){if(v.cancelled)continue;
+  for(const e of(v.entries||[])){if(e.ledger!==name)continue;
+   if(v.date<from)opening+=+e.amount||0;
+   else if(v.date<=to){const m=v.date.slice(0,7);
+    months[m]=months[m]||{dr:0,cr:0};
+    if(e.amount<0)months[m].dr+=-e.amount;else months[m].cr+=+e.amount}}}
+ // every month in period, Jan-Dec style
+ const keys=[];let d=new Date(from.slice(0,7)+'-01T00:00:00');
+ const end=new Date(to.slice(0,7)+'-01T00:00:00');
+ while(d<=end&&keys.length<240){keys.push(d.toISOString().slice(0,7));
+  d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+ let run=opening;
+ const rows=keys.map(m=>{const t=months[m]||{dr:0,cr:0};run+=t.cr-t.dr;
+  return{m,dr:t.dr,cr:t.cr,closing:run}});
+ const out={opening,rows,closing:run,
+  totDr:rows.reduce((s,r)=>s+r.dr,0),totCr:rows.reduce((s,r)=>s+r.cr,0)};
+ _cbCache[key]=out;return out;
+}
+function cbChart(rows){
+ const names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ const nets=rows.map(r=>r.dr-r.cr);
+ const max=Math.max(1,...nets.map(Math.abs));
+ const W=900,H=150,mid=70,scale=58/max,bw=Math.max(8,(W-70)/Math.max(1,rows.length)-8);
+ let bars='';
+ rows.forEach((r,i)=>{const net=nets[i],h=Math.max(net?2:0,Math.abs(net)*scale);
+  const x=60+i*((W-70)/Math.max(1,rows.length));
+  const y=net>=0?mid-h:mid;
+  bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="#dc2626"><title>${names[+r.m.slice(5)-1]} ${r.m.slice(0,4)}: ${fmt(net)}</title></rect>
+  <text x="${x+bw/2}" y="${H-4}" font-size="11" text-anchor="middle">${names[+r.m.slice(5)-1]}</text>`});
+ return `<div class="cb-chart"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:150px">
+ <text x="54" y="14" font-size="11" text-anchor="end">${fmt(max)}</text>
+ <text x="54" y="${mid+4}" font-size="11" text-anchor="end">0</text>
+ <text x="54" y="${H-18}" font-size="11" text-anchor="end">(-)${fmt(max)}</text>
+ <line x1="58" y1="8" x2="58" y2="${H-16}" stroke="#9ca3af"/>
+ <line x1="58" y1="${mid}" x2="${W-6}" y2="${mid}" stroke="#9ca3af"/>${bars}</svg></div>`;
+}
+function cbMonthly(name,from,to,backFn){
+ view='cashbank';cb.level='monthly';cb.ledger=name;
+ cb.from=from||period.from;cb.to=to||period.to;
+ if(backFn!==undefined)cb.back=backFn;
+ stripTitle('Ledger Monthly Summary',company);
+ const d=cbMonthlyData(name,cb.from,cb.to);
+ const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ cb.rows=d.rows.map(r=>({kind:'month',m:r.m}));
+ if(cb.sel>=cb.rows.length)cb.sel=Math.max(0,cb.rows.length-1);
+ const body=`<tr><td><i>Opening Balance</i></td><td class="r" style="width:170px"></td><td class="r" style="width:170px"></td>
+  <td class="r" style="width:190px"><i>${balText(d.opening)}</i></td></tr>`+
+  d.rows.map(r=>`<tr class="cbrow" tabindex="0"><td>${names[+r.m.slice(5)-1]}${cb.from.slice(0,4)!==cb.to.slice(0,4)?' '+r.m.slice(0,4):''}</td>
+  <td class="r">${r.dr?fmt(r.dr):''}</td><td class="r">${r.cr?fmt(r.cr):''}</td>
+  <td class="r">${balText(r.closing)}</td></tr>`).join('');
+ const grand=`<div class="erp-grand"><span class="gl">Grand Total</span>
+  <span class="ga" style="width:170px">${fmt(d.totDr)}</span>
+  <span class="ga" style="width:170px">${fmt(d.totCr)}</span>
+  <span class="ga" style="width:190px">${balText(d.closing)}</span></div>${cbChart(d.rows)}`;
+ $('main').innerHTML=cbShell('Ledger Monthly Summary',name,cb.from,cb.to,
+  `<table class="cb-tbl"><tbody>${body}</tbody></table>`,grand,
+  cbSide([['<b>F1</b>: Condensed','cbToggleCond()'],['<b>F2</b>: Period','periodModal()'],
+   ['<b>F3</b>: Company','companyModal()'],['<b>F4</b>: Ledger','openLedgerSearch()'],
+   ['<b>F6</b>: Dly Brk-up','cbDaily()'],['<b>F7</b>: Monthly','',1],
+   ['<b>B</b>: Bill-wise','cbBillwise()'],['<b>P</b>: Print','window.print()'],
+   ['<b>Q</b>: Quit','cbBack()']]),
+  `<div class="bc">Transactions</div><div class="bd"><span>Debit</span><span>Credit</span><span style="font-weight:700">Closing Balance</span></div>`);
+ cbBind();window.scrollTo(0,0);
+}
+function cbVouchersData(name,from,to){
+ const key=['v',company,name,from,to,_dataVer,S.vouchers.length].join('|');
+ if(_cbCache[key])return _cbCache[key];
+ let opening=(S.ledgers[name]?+S.ledgers[name].opening||0:0);
+ const entries=[];
+ for(const v of S.vouchers){if(v.cancelled)continue;
+  for(const e of(v.entries||[])){if(e.ledger!==name)continue;
+   if(v.date<from)opening+=+e.amount||0;
+   else if(v.date<=to)entries.push({v,e})}}
+ entries.sort((a,b)=>a.v.date<b.v.date?-1:a.v.date>b.v.date?1:0);
+ let totDr=0,totCr=0;
+ entries.forEach(({e})=>{if(e.amount<0)totDr+=-e.amount;else totCr+=e.amount});
+ const out={opening,entries,totDr,totCr,closing:opening-totDr+totCr};
+ _cbCache[key]=out;return out;
+}
+function cbParticulars(v,name){
+ const others=(v.entries||[]).filter(e=>e.ledger!==name).map(e=>e.ledger);
+ const p=(v.party&&v.party!==name)?v.party:(others[0]||'');
+ return p;
+}
+function cbVouchers(name,from,to){
+ view='cashbank';cb.level='vouchers';cb.ledger=name;cb.from=from;cb.to=to;cb.sel=0;
+ stripTitle('Ledger Vouchers',company);
+ const d=cbVouchersData(name,from,to);
+ cb.rows=d.entries.map(x=>({kind:'voucher',id:x.v.id,type:x.v.type}));
+ const cap=1000,shown=d.entries.slice(0,cap);
+ const fmtD=iso=>{const p=iso.split('-');return +p[2]+'-'+ +p[1]+'-'+p[0]};
+ const body=shown.map(({v,e})=>`<tr class="cbrow" tabindex="0">
+  <td style="white-space:nowrap;width:92px">${fmtD(v.date)}</td>
+  <td><b>${esc(cbParticulars(v,name))}</b>${!cb.condensed&&v.narration?`<br><span class="muted">${esc(v.narration)}</span>`:''}</td>
+  <td style="width:110px">${esc(v.type)}</td><td class="r" style="width:70px">${esc(v.number||'')}</td>
+  <td class="r" style="width:170px"><b>${e.amount<0?fmt(-e.amount):''}</b></td>
+  <td class="r" style="width:170px"><b>${e.amount>0?fmt(e.amount):''}</b></td></tr>`).join('');
+ const side=cbSide([
+  [`<b>F1</b>: ${cb.condensed?'Detailed':'Condensed'}`,'cbToggleCond()'],
+  ['<b>F2</b>: Period','periodModal()'],['<b>F3</b>: Company','companyModal()'],
+  ['<b>F4</b>: Ledger','openLedgerSearch()'],['<b>F5</b>: Reconcile',"go('bankrec')"],
+  ['<b>F6</b>: Dly Brk-up','cbDaily()'],['<b>F7</b>: Monthly','cbToMonthly()'],
+  ['<b>F8</b>: Columnar','cbColumnar()'],['<b>B</b>: Bill-wise','cbBillwise()'],
+  ['<b>F8</b>: Other Rep','moreReports()'],['<b>F9</b>: Inv Rep',"go('stock')"],
+  ['<b>F10</b>: Acc Rep','moreReports()'],['<b>F11</b>: Features','featuresModal()'],
+  ['<b>F12</b>: Configure','vfConfigure()'],['<b>F12</b>: Range','cbRange()'],
+  ['<b>F12</b>: Value','',1],['<b>Q</b>: Quit','cbBack()']]);
+ $('main').innerHTML=`<div class="prime-wrap"><div class="prime-main"><div class="erp">
+ <div class="erp-strip"><span>Ledger Vouchers</span><span class="co">${esc(company.toUpperCase())}</span><span class="ctrl">Ctrl + M</span></div>
+ <div class="cb-vhead"><span>Ledger: <b>${esc(name)}</b></span><b>${_fmtPeriod(from,to)}</b></div>
+ <table class="cb-tbl${cb.condensed?' cb-cond':''}"><thead><tr>
+ <th style="width:92px">Date</th><th>Particulars</th><th style="width:110px">Vch Type</th>
+ <th class="r" style="width:70px">Vch No.</th><th class="r" style="width:170px">Debit</th>
+ <th class="r" style="width:170px">Credit</th></tr></thead>
+ <tbody>${body||'<tr><td colspan="6" class="muted">No vouchers in this period.</td></tr>'}</tbody></table>
+ ${d.entries.length>cap?`<div class="cb-more">${(d.entries.length-cap).toLocaleString()} more ... ↓</div>`:''}
+ <div class="cb-vfoot">
+ <div>Opening Balance : <b>${fmt(Math.abs(d.opening))}</b>${d.opening>0?' Cr':d.opening<0?' Dr':''}</div>
+ <div>Current Total : <b>${fmt(d.totDr)}</b> &nbsp; <b>${fmt(d.totCr)}</b></div>
+ <div class="cl">Closing Balance : ${fmt(Math.abs(d.closing))}${d.closing>0?' Cr':d.closing<0?' Dr':''}</div>
+ </div></div></div>${side}</div>
+ <div class="prime-bottom noprint"><span><b>Q</b>: Quit</span><span><b>Enter</b>: Alter Voucher</span><span><b>Esc</b>: Back</span><span><b>F6</b>: Dly Brk-up</span><span><b>F7</b>: Monthly</span><span><b>F12</b>: Range</span></div>`;
+ cbBind();window.scrollTo(0,0);
+}
+function cbEnter(){
+ const r=cb.rows[cb.sel];if(!r)return;
+ if(r.kind==='group'){cb.sel=0;cbGroupSummary(r.group)}
+ else if(r.kind==='ledger'){cb.sel=0;
+  const back=cb.level==='group'?()=>cbGroupSummary(r.group):()=>cbSummary();
+  cbMonthly(r.name,period.from,period.to,back)}
+ else if(r.kind==='month'){
+  const y=+r.m.slice(0,4),mo=+r.m.slice(5)-1;
+  const last=new Date(y,mo+1,0).getDate();
+  cbVouchers(cb.ledger,r.m+'-01',r.m+'-'+String(last).padStart(2,'0'))}
+ else if(r.kind==='voucher'){cbReturn=true;voucherForm(r.type,r.id)}
+}
+function cbBack(){
+ if(cb.level==='vouchers'){cb.sel=0;cbMonthly(cb.ledger,period.from,period.to)}
+ else if(cb.level==='monthly'){cb.sel=0;
+  if(cb.back){const b=cb.back;cb.back=null;b()}else go('gateway')}
+ else if(cb.level==='group'){cb.sel=0;cbSummary()}
+ else go('gateway');
+}
+function cbToggleCond(){cb.condensed=!cb.condensed;
+ if(cb.level==='summary')cbSummary();
+ else if(cb.level==='vouchers')cbVouchers(cb.ledger,cb.from,cb.to);
+ else if(cb.level==='monthly')cbMonthly(cb.ledger,cb.from,cb.to);
+ else cbGroupSummary(cb.group)}
+function cbToMonthly(){cb.sel=0;cbMonthly(cb.ledger,period.from,period.to)}
+function cbRange(){
+ const f=prompt('Range From (YYYY-MM-DD)',cb.from);if(!f)return;
+ const t=prompt('Range To (YYYY-MM-DD)',cb.to);if(!t)return;
+ if(f>t)return alert('From Date cannot be after To Date.');
+ cbVouchers(cb.ledger,f,t)}
+function cbDaily(){
+ const d=cbVouchersData(cb.ledger,cb.from,cb.to);
+ const days={};let run=d.opening;
+ d.entries.forEach(({v,e})=>{days[v.date]=days[v.date]||{dr:0,cr:0};
+  if(e.amount<0)days[v.date].dr+=-e.amount;else days[v.date].cr+=e.amount});
+ const rows=Object.keys(days).sort().map(dt=>{const t=days[dt];run+=t.cr-t.dr;
+  return`<tr><td>${dt}</td><td class="r">${fmt(t.dr)}</td><td class="r">${fmt(t.cr)}</td><td class="r">${balText(run)}</td></tr>`}).join('');
+ openModal(`<h2>Daily Break-up — ${esc(cb.ledger)}</h2>
+ <div class="tblwrap" style="max-height:60vh;overflow:auto"><table>
+ <tr><th>Date</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Closing</th></tr>${rows}</table></div>
+ <p class="row mt"><button class="btn2" onclick="closeModal()">Close (Esc)</button></p>`)}
+function cbColumnar(){
+ const d=cbVouchersData(cb.ledger,cb.from,cb.to);const by={};
+ d.entries.forEach(({v,e})=>{by[v.type]=by[v.type]||{n:0,dr:0,cr:0};by[v.type].n++;
+  if(e.amount<0)by[v.type].dr+=-e.amount;else by[v.type].cr+=e.amount});
+ openModal(`<h2>Columnar — ${esc(cb.ledger)}</h2><table>
+ <tr><th>Vch Type</th><th class="r">Count</th><th class="r">Debit</th><th class="r">Credit</th></tr>
+ ${Object.keys(by).sort().map(t=>`<tr><td>${esc(t)}</td><td class="r">${by[t].n.toLocaleString()}</td>
+ <td class="r">${fmt(by[t].dr)}</td><td class="r">${fmt(by[t].cr)}</td></tr>`).join('')}</table>
+ <p class="row mt"><button class="btn2" onclick="closeModal()">Close (Esc)</button></p>`)}
+function cbBillwise(){
+ const bills=outstandingBills().filter(b=>b.ledger===cb.ledger);
+ openModal(`<h2>Bill-wise Outstanding — ${esc(cb.ledger)}</h2>
+ ${bills.length?`<table><tr><th>Bill</th><th>Date</th><th>Due</th><th class="r">Amount</th></tr>
+ ${bills.map(b=>`<tr><td>${esc(b.name)}</td><td>${b.date}</td><td>${b.due||''}</td>
+ <td class="r">${balText(b.amount)}</td></tr>`).join('')}</table>`
+ :'<p class="muted">No bill-wise outstanding for this ledger.</p>'}
+ <p class="row mt"><button class="btn2" onclick="closeModal()">Close (Esc)</button></p>`)}
+window.cbSummary=cbSummary;window.cbEnter=cbEnter;window.cbGroupSummary=cbGroupSummary;window.cbMonthly=cbMonthly;window.cbVouchers=cbVouchers;window.cbBack=cbBack;window.cbToggleCond=cbToggleCond;
+window.cbToMonthly=cbToMonthly;window.cbRange=cbRange;window.cbDaily=cbDaily;
+window.cbColumnar=cbColumnar;window.cbBillwise=cbBillwise;
+
+/* D-A-C sequence + hint */
+SEQ_ACTIONS['DAC']=()=>{cb.sel=0;cb.back=null;cbSummary()};
+SEQ_HINTS['DA']='<b>Display › Account Books</b> › press <b>L</b> Ledger &nbsp;•&nbsp; <b>C</b> Cash/Bank Book &nbsp;•&nbsp; Esc cancel';
+
+/* keyboard for cashbank screens (capture, before global F4-F9 voucher forms) */
+document.addEventListener('keydown',e=>{
+ if(view!=='cashbank'||$('modal').innerHTML)return;
+ const t=e.target,typing=t&&t.closest&&t.closest('input,textarea,select,[contenteditable]');
+ if(typing)return;
+ const k=e.key;
+ if(/^F([1-9]|10|11|12)$/.test(k)){e.preventDefault();e.stopPropagation();
+  const acts={F1:cbToggleCond,F2:periodModal,F3:companyModal,F4:openLedgerSearch,
+   F5:()=>go('bankrec'),F6:cbDaily,F7:cbToMonthly,F8:cbColumnar,F9:()=>go('stock'),
+   F10:moreReports,F11:featuresModal,F12:cb.level==='vouchers'?cbRange:vfConfigure};
+  if(acts[k])acts[k]();return}
+ if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();e.stopPropagation();
+  cb.sel=Math.min(Math.max(cb.sel+(k==='ArrowDown'?1:-1),0),Math.max(0,cb.rows.length-1));cbHi();return}
+ if(k==='Enter'){e.preventDefault();e.stopPropagation();cbEnter();return}
+ if(k==='Escape'||k.toLowerCase()==='q'){e.preventDefault();e.stopPropagation();cbBack();return}
+ if(k.toLowerCase()==='b'&&cb.level!=='summary'){e.preventDefault();e.stopPropagation();cbBillwise();return}
+ if(k.toLowerCase()==='p'){e.preventDefault();e.stopPropagation();window.print();return}
+},true);
+
+/* voucher alteration returns to Ledger Vouchers */
+const _vfQuitCb=vfQuit;
+vfQuit=function(){if(cbReturn){
+  if(vf&&vf.dirty&&!confirm('Quit? Unsaved changes will be lost.'))return;
+  cbReturn=false;vf=null;vfPickState=null;
+  cbVouchers(cb.ledger,cb.from,cb.to);return}
+ _vfQuitCb()};
+})();
+</script>
+
+</body></html>
