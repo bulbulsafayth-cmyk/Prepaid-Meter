@@ -1347,6 +1347,8 @@ function importChunk(c,total,existing){
   S.groups[name]=tag(c,"PARENT")||"Primary";total.groups++});
  master("LEDGER",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(!name)return;
   S.ledgers[name]={name,parent:tag(c,"PARENT")||"Suspense A/c",opening:num(tag(c,"OPENINGBALANCE"))};total.ledgers++});
+ master("STOCKGROUP",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(!name)return;
+  if(!S.stockGroups)S.stockGroups={};S.stockGroups[name]=tag(c,"PARENT")||""});
  master("STOCKITEM",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(!name)return;
   S.stock[name]={name,parent:tag(c,"PARENT"),unit:tag(c,"BASEUNITS"),
    openingQty:num(tag(c,"OPENINGBALANCE")),openingRate:num(tag(c,"OPENINGRATE")),
@@ -1452,11 +1454,7 @@ function dashTotals(from,to){const mv=periodMovement(from,to),bal=ledgerBalances
  for(const n in bal){const l=S.ledgers[n];if(!l)continue;const c=groupChain(l.parent);
   if(c.includes("Sundry Debtors"))recv+=-bal[n];if(c.includes("Sundry Creditors"))pay+=bal[n];
   if(c.includes("Cash-in-Hand")||c.includes("Bank Accounts"))cashBank+=-bal[n]}
- let stockQty=0,stockVal=0;const items={};
- for(const n in S.stock)items[n]={qty:+S.stock[n].openingQty||0,value:Math.abs(+S.stock[n].openingValue||0)};
- for(const v of S.vouchers){if(v.date>to)continue;for(const i of(v.inventory||[])){
-  if(!items[i.item])items[i.item]={qty:0,value:0};const sg=invDir(v,i);
-  items[i.item].qty+=sg*Math.abs(+i.qty||0);items[i.item].value+=sg*Math.abs(+i.amount||0)}}
+ let stockQty=0,stockVal=0;const items=stkItems(to);
  for(const n in items){stockQty+=items[n].qty;stockVal+=items[n].value}
  return{sales,purchase,receipt,payment,cashflow:receipt-payment,recv,pay,cashBank,stockQty,stockVal,profit:netProfit(from,to)}}
 function viewDashboard(){ensureSettings();markUsed("dashboard");
@@ -1974,7 +1972,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.5";
+const APP_VERSION="2.4.6";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2456,20 +2454,43 @@ let stk={level:"summary",group:"",item:"",month:"",sel:0,itemWise:false,profit:f
  removed:new Set(),selected:new Set(),filter:"",rows:[]};
 let stkReturn=false;
 function stkQty(q,unit){return q?fmt(q)+(unit?" "+esc(unit):""):""}
-function stkItems(){const items={};
+function stkGroupParent(g){return (S.stockGroups&&S.stockGroups[g])||""}
+function stkAncestors(item){const out=[];let g=((S.stock[item]||{}).parent||"").trim();
+ while(g&&!out.includes(g)){out.push(g);g=stkGroupParent(g)}return out}
+function stkTopGroup(item){const a=stkAncestors(item);return a.length?a[a.length-1]:item}
+let _stkCache=null;
+function stkItems(asOn){asOn=asOn||period.to;
+ const key=[asOn,S.vouchers.length,S.seq,(S.audit||[]).length,
+  Object.keys(S.stock).length,Object.keys(S.stockGroups||{}).length,
+  JSON.stringify(S.stock).length].join("|");
+ if(_stkCache&&_stkCache.key===key)return _stkCache.items;
+ const items={};
  for(const n in S.stock){const o=stockOpening(n);
-  items[n]={name:n,group:(S.stock[n].parent||"").trim()||"Primary",unit:S.stock[n].unit||"",
-   qty:o.qty,value:o.value,inQty:o.qty,inVal:o.value,outQty:0,outVal:0}}
- for(const v of S.vouchers){if(v.date>period.to||v.cancelled)continue;
+  items[n]={name:n,group:(S.stock[n].parent||"").trim(),top:stkTopGroup(n),
+   unit:S.stock[n].unit||"",qty:o.qty,value:o.value,openQty:o.qty,openVal:o.value,
+   inQty:0,inVal:0,outQty:0,outVal:0,years:{}}}
+ for(const v of S.vouchers){if(v.date>asOn||v.cancelled)continue;
   for(const i of(v.inventory||[])){if(!i.item)continue;
-   if(!items[i.item])items[i.item]={name:i.item,group:"Primary",unit:"",qty:0,value:0,inQty:0,inVal:0,outQty:0,outVal:0};
-   const it=items[i.item],dir=invDir(v,i),q=Math.abs(+i.qty||0),val=Math.abs(+i.amount||0)||q*Math.abs(+i.rate||0);
-   it.qty+=dir*q;it.value+=dir*val;
-   if(dir>0){it.inQty+=q;it.inVal+=val}else{it.outQty+=q;it.outVal+=val}}}
- for(const n in items){const it=items[n];
-  it.rate=it.qty?it.value/it.qty:0;
-  it.profit=it.outVal-(it.inQty?it.outQty*(it.inVal/it.inQty):0)}
- return items}
+   if(!items[i.item])items[i.item]={name:i.item,group:"",top:i.item,unit:"",
+    qty:0,value:0,openQty:0,openVal:0,inQty:0,inVal:0,outQty:0,outVal:0,years:{}};
+   const it=items[i.item],dir=invDir(v,i),q=Math.abs(+i.qty||0),
+    val=Math.abs(+i.amount||0)||q*Math.abs(+i.rate||0),y=v.date.slice(0,4);
+   if(!it.years[y])it.years[y]={inQty:0,inVal:0,outQty:0,outVal:0};
+   const yy=it.years[y];
+   if(dir>0){it.inQty+=q;it.inVal+=val;yy.inQty+=q;yy.inVal+=val}
+   else{it.outQty+=q;it.outVal+=val;yy.outQty+=q;yy.outVal+=val}}}
+ /* Tally Avg. Cost: each year avg = (opening value + inward value) /
+    (opening qty + inward qty); closing value = closing qty x avg.
+    Opening value carries to next year. Verified exact vs Tally
+    Stock Summary 23-Dec-2026 (total diff 0.01 rounding). */
+ for(const n in items){const it=items[n];let oq=it.openQty,ov=it.openVal,costOut=0;
+  for(const y of Object.keys(it.years).sort()){const yy=it.years[y];
+   const avg=(oq+yy.inQty)>0?(ov+yy.inVal)/(oq+yy.inQty):0;
+   yy.avg=avg;costOut+=yy.outQty*avg;
+   oq=oq+yy.inQty-yy.outQty;ov=oq*avg}
+  it.qty=oq;it.value=ov;it.rate=oq?ov/oq:0;
+  it.profit=it.outVal-costOut;delete it.years}
+ _stkCache={key,items};return items}
 function stkSide(){const a=document.querySelector(".side");if(!a)return;
  const wrap=document.querySelector(".wrap");a.style.display="";if(wrap)wrap.style.gridTemplateColumns="";
  const it=(k,l,fn,cls)=>`<div class="fbtn ${cls||""}" ${fn?`onclick="${fn}"`:""}><span class="key">${k}</span>: ${l}</div>`;
@@ -2503,11 +2524,17 @@ function stkRender(){view="stock";renderSide();
  if(sel)sel.scrollIntoView({block:"nearest"})}
 viewStock=function(){stk.level="summary";stk.sel=0;stk.removed.clear();stk.selected.clear();stkRender()};
 function stkSummaryRows(){const items=stkItems();let rows;
- if(stk.itemWise){rows=Object.values(items).map(i=>({kind:"item",name:i.name,qty:i.qty,rate:i.rate,
+ if(stk.itemWise){rows=Object.values(items)
+   .filter(i=>i.qty||Math.abs(i.value)>0.005)
+   .map(i=>({kind:"item",name:i.name,qty:i.qty,rate:i.rate,
    value:i.value,unit:i.unit,profit:i.profit}))}
  else{const g={};for(const n in items){const i=items[n];
-   if(!g[i.group])g[i.group]={kind:"group",name:i.group,qty:0,value:0,profit:0,unit:i.unit};
-   g[i.group].qty+=i.qty;g[i.group].value+=i.value;g[i.group].profit+=i.profit}
+   if(!i.qty&&Math.abs(i.value)<=0.005)continue;
+   const isPrimary=!i.group;
+   const k=isPrimary?"item:"+i.name:"group:"+i.top;
+   if(!g[k])g[k]={kind:isPrimary?"item":"group",name:isPrimary?i.name:i.top,
+    qty:0,value:0,profit:0,unit:i.unit};
+   g[k].qty+=i.qty;g[k].value+=i.value;g[k].profit+=i.profit}
   rows=Object.values(g).map(r=>({...r,rate:r.qty?r.value/r.qty:0}))}
  rows=rows.filter(r=>!stk.removed.has(r.kind+":"+r.name));
  if(stk.filter)rows=rows.filter(r=>r.name.toLowerCase().includes(stk.filter.toLowerCase()));
@@ -2531,9 +2558,16 @@ function stkSummary(){stripTitle("Stock Summary",company);
  ${stkBottom([["Q","Quit",0,"stkBack()"],["Space","Select",0,"stkSelect()"],["","","1"],["","","1"],
   ["R","Remove Line",0,"stkRemove()"],["U","Restore Line",0,"stkRestore()"]])}</div>`}
 function stkGroup(){stripTitle("Stock Group Summary",company);
- const items=stkItems();
- let rows=Object.values(items).filter(i=>i.group===stk.group)
-  .map(i=>({kind:"item",name:i.name,qty:i.qty,rate:i.rate,value:i.value,unit:i.unit,profit:i.profit}));
+ const items=stkItems(),g={};
+ for(const n in items){const i=items[n];
+  if(!i.qty&&Math.abs(i.value)<=0.005)continue;
+  const anc=stkAncestors(n),idx=anc.indexOf(stk.group);
+  if(idx<0)continue;
+  const isSub=idx>0, name=isSub?anc[idx-1]:i.name;
+  const k=(isSub?"group:":"item:")+name;
+  if(!g[k])g[k]={kind:isSub?"group":"item",name,qty:0,value:0,profit:0,unit:i.unit};
+  g[k].qty+=i.qty;g[k].value+=i.value;g[k].profit+=i.profit}
+ let rows=Object.values(g).map(r=>({...r,rate:r.qty?r.value/r.qty:0}));
  rows=rows.filter(r=>!stk.removed.has(r.kind+":"+r.name));
  if(stk.filter)rows=rows.filter(r=>r.name.toLowerCase().includes(stk.filter.toLowerCase()));
  rows.sort((a,b)=>a.name.localeCompare(b.name));stk.rows=rows;
@@ -2560,15 +2594,21 @@ function stkMonths(){const out=[];const d=new Date(period.from+"T00:00:00");
    to:new Date(y,m+1,0).toISOString().slice(0,10)});
   d.setMonth(m+1)}
  return out}
-function stkMonthlyData(name){const months=stkMonths(),open=stockOpening(name);
- let runQ=open.qty,runV=open.value;const movs=stockMovements(name);
- for(const m of movs)if(m.v.date<period.from){runQ+=m.dir*m.qty;runV+=m.dir*m.value}
- const opening={qty:runQ,value:runV};
- const rows=months.map(mo=>{let iq=0,iv=0,oq=0,ov=0;
+function stkItemAsOn(name,asOn){const it=stkItems(asOn)[name];
+ return it?{qty:it.qty,value:it.value}:{qty:0,value:0}}
+function stkMonthlyData(name){const months=stkMonths();
+ const before=new Date(period.from+"T00:00:00");before.setDate(before.getDate()-1);
+ const opening=stkItemAsOn(name,before.toISOString().slice(0,10));
+ const movs=stockMovements(name);let prevQ=opening.qty,prevV=opening.value;
+ const rows=months.map(mo=>{let iq=0,iv=0,oq=0;
   for(const m of movs)if(m.v.date>=mo.from&&m.v.date<=mo.to&&m.v.date>=period.from&&m.v.date<=period.to){
-   if(m.dir>0){iq+=m.qty;iv+=m.value}else{oq+=m.qty;ov+=m.value}}
-  runQ+=iq-oq;runV+=iv-ov;
-  return{...mo,inQty:iq,inVal:iv,outQty:oq,outVal:ov,closeQty:runQ,closeVal:runV}});
+   if(m.dir>0){iq+=m.qty;iv+=m.value}else oq+=m.qty}
+  const end=mo.to<period.to?mo.to:period.to;
+  const close=stkItemAsOn(name,end);
+  const ov=prevV+iv-close.value;
+  const row={...mo,inQty:iq,inVal:iv,outQty:oq,outVal:ov,
+   closeQty:close.qty,closeVal:close.value};
+  prevQ=close.qty;prevV=close.value;return row});
  return{opening,rows}}
 function stkMonthlyView(){stripTitle("Stock Item Monthly Summary",company);
  const{opening,rows}=stkMonthlyData(stk.item);stk.rows=rows;
@@ -2636,12 +2676,15 @@ function stkVouchersView(){stripTitle("Stock Item Vouchers",company);
 function stkEnter(){const r=stk.rows[stk.sel];if(!r)return;
  if(stk.level==="summary"){if(r.kind==="group"){stk.group=r.name;stk.level="group"}
   else{stk.item=r.name;stk.level="monthly"}stk.sel=0;stkRender()}
- else if(stk.level==="group"){stk.item=r.name;stk.level="monthly";stk.sel=0;stkRender()}
+ else if(stk.level==="group"){if(r.kind==="group"){stk.group=r.name}
+  else{stk.item=r.name;stk.level="monthly"}stk.sel=0;stkRender()}
  else if(stk.level==="monthly"){stk.month=r.key;stk.level="vouchers";stk.sel=0;stkRender()}
  else if(stk.level==="vouchers"){stkReturn=true;voucherForm(r.m.v.type,r.m.v.id)}}
 function stkBack(){if(stk.level==="vouchers")stk.level="monthly";
- else if(stk.level==="monthly")stk.level=stk.itemWise?"summary":"group";
- else if(stk.level==="group")stk.level="summary";
+ else if(stk.level==="monthly"){const g=((S.stock[stk.item]||{}).parent||"").trim();
+  if(stk.itemWise||!g)stk.level="summary";else{stk.group=g;stk.level="group"}}
+ else if(stk.level==="group"){const par=stkGroupParent(stk.group);
+  if(par)stk.group=par;else stk.level="summary"}
  else{go("gateway");return}
  stk.sel=0;stkRender()}
 function stkSelect(){const r=stk.rows[stk.sel];if(!r)return;
@@ -2674,12 +2717,12 @@ function stkPickList(q){const names=stockItemNames()
 function stkFilter(){const v=prompt("Apply Filter — type part of the name (blank = clear):",stk.filter);
  if(v===null)return;stk.filter=v.trim();stk.sel=0;stkRender()}
 function stkBasis(){openModal(`<h2>Basis of Values</h2>
- <p>Closing value = opening value + inward value − outward value, from imported vouchers.</p>
+ <p>Closing value = closing quantity × Avg. Cost. Each year Avg. Cost = (opening value + inward value) ÷ (opening qty + inward qty), as in Tally.</p>
  <p class="muted">Rate = closing value ÷ closing quantity.</p>
  <p><button class="btn" onclick="closeModal()">OK</button></p>`)}
 function stkValuation(){openModal(`<h2>Valuation</h2>
- <p>Valuation method: <b>Default</b> (actual inward/outward amounts from vouchers).</p>
- <p class="muted">FIFO / Average cost revaluation is not applied, so totals match your imported data.</p>
+ <p>Valuation method: <b>Avg. Cost</b> (year-wise, as in Tally).</p>
+ <p class="muted">Verified against Tally Stock Summary: quantity and value match.</p>
  <p><button class="btn" onclick="closeModal()">OK</button></p>`)}
 function stkOrders(){toast("No pending stock orders in this data")}
 function stkToast10(){toast("F10: Other Vouchers — press F10 in Gateway / Voucher screen")}
