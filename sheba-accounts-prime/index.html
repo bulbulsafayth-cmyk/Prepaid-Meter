@@ -251,14 +251,32 @@ body{font-size:13.5px;background:#fff}
 .gwstrip .x{cursor:pointer;font-size:16px;line-height:1;padding:0 4px}
 @media(max-width:1100px){.topmenu{flex-wrap:wrap}.findbar{width:70%}}
 
-</style><style>.prime-wrap{display:flex;gap:0}.prime-main{flex:1}.prime-side{width:170px;background:#e5e7eb;display:flex;flex-direction:column}
+</style><style>
+.prime-wrap{display:flex;gap:0;align-items:stretch}.prime-main{flex:1;padding:0!important;border:0!important;box-shadow:none!important;background:transparent}
+.prime-side{width:170px;background:#e5e7eb;display:flex;flex-direction:column}
 .prime-side button{text-align:left;padding:7px 10px;border:0;border-bottom:1px solid #d1d5db;background:#e5e7eb;font-size:12.5px;cursor:pointer}
 .prime-side button:hover{background:#dbeafe}.prime-bottom{display:flex;gap:18px;background:#f3f4f6;border-top:1px solid #d1d5db;padding:5px 10px;font-size:12px}
-.prime-tbl td,.prime-tbl th{padding:4px 8px}.prow.psel td{background:#fde047!important}.prow:focus{outline:none}
-.prime-tbl tfoot .grand th{border-top:2px solid #111;border-bottom:4px double #111}
-.prime-head{display:flex;justify-content:space-between;text-align:right;font-size:12.5px;margin-bottom:6px}
-.prime-part{letter-spacing:3px;font-weight:700}.prime-chart{display:flex;align-items:flex-end;gap:3px;height:95px;margin-top:10px}
-.pbar{flex:1;background:#dc2626;min-width:6px}@media print{.prime-side,.prime-bottom{display:none}}</style></head><body>
+.erp{background:#ffffe0;color:#000;font-family:Tahoma,Arial,sans-serif;border:1px solid #8a8a8a;min-height:calc(100vh - 178px);display:flex;flex-direction:column}
+.erp-strip{background:#008080;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:3px 8px;font-size:13px;font-weight:700}
+.erp-strip .co{letter-spacing:1px}.erp-strip .ctrl{font-weight:400;font-size:12px}
+.erp-head{display:flex;justify-content:space-between;border-bottom:1px solid #444;min-height:76px}
+.erp-part{letter-spacing:4px;font-weight:700;font-size:14px;padding:20px 14px}
+.erp-box{border-left:1px solid #444;text-align:center;min-width:320px;display:flex;flex-direction:column}
+.erp-box .bn{font-weight:700;padding:3px 8px 0}.erp-box .bp{font-size:12.5px;padding-bottom:3px}
+.erp-box .bc{font-weight:700;border-top:1px solid #444;padding:2px}
+.erp-box .bd{display:flex;border-top:1px solid #444;font-size:12.5px}
+.erp-box .bd span{flex:1;padding:2px}.erp-box .bd span+span{border-left:1px solid #444}
+.erp-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.erp-tbl td{padding:2px 8px;border:0;background:transparent!important}
+.erp-tbl td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.erp-tbl .prow{cursor:pointer}.erp-tbl .prow.psel td{background:#808080!important;color:#fff}
+.erp-tbl .prow:focus{outline:none}
+.erp-grand{margin-top:auto;border-top:1px solid #000;display:flex;font-weight:700;font-size:13px;padding:3px 8px}
+.erp-grand .gl{flex:1;letter-spacing:2px}.erp-grand .ga{width:180px;text-align:right;border-bottom:4px double #000;font-variant-numeric:tabular-nums}
+.prime-chart{display:flex;align-items:flex-end;gap:3px;height:95px;margin:10px 8px 0}
+.pbar{flex:1;background:#dc2626;min-width:6px}
+@media print{.prime-side,.prime-bottom{display:none}.erp{min-height:auto}}
+</style></head><body>
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
@@ -993,23 +1011,17 @@ function reportTable(rows,totalLabel){let dr=0,cr=0;const body=rows.map(r=>{if(r
  return`<tr class="click" onclick="ledgerStatement('${esc(r.name).replace(/'/g,"\\'")}')"><td>${esc(r.name)} <span class="muted">${esc(r.group||"")}</span></td><td class="r">${balText(r.bal)}</td></tr>`}).join("");
  return`<div class="tblwrap"><table><thead><tr><th>Particulars</th><th class="r">Amount</th></tr></thead><tbody>${body}</tbody>
  <tfoot><tr><th>${totalLabel||"Total"}</th><th class="r">Dr ${fmt(dr)} &nbsp; Cr ${fmt(cr)}</th></tr></tfoot></table></div>`}
-function viewTrial(){const bal=ledgerBalances(period.from,period.to);
- const rows=Object.keys(bal).filter(n=>Math.abs(bal[n])>0.005).sort()
-  .map(n=>({name:n,bal:bal[n],group:S.ledgers[n]?S.ledgers[n].parent:""}));
- const dr=rows.filter(r=>r.bal<0).reduce((s,r)=>s-r.bal,0),cr=rows.filter(r=>r.bal>0).reduce((s,r)=>s+r.bal,0);
- $("main").innerHTML=head("Trial Balance","As on "+period.to)+`<div class="card">
- <p class="${Math.abs(dr-cr)<1?"ok":"warn"}">Total Debit ৳ ${fmt(dr)} &nbsp;•&nbsp; Total Credit ৳ ${fmt(cr)} &nbsp;•&nbsp; Difference ৳ ${fmt(Math.abs(dr-cr))}</p>
- ${reportTable(rows)}</div>`}
-function viewPL(){const mv=periodMovement(period.from,period.to);
- const inc=[],exp=[];for(const n in mv){const l=S.ledgers[n];if(!l)continue;const c=classify(l);
-  if(c==="income")inc.push({name:n,bal:mv[n],group:l.parent});
-  if(c==="expense")exp.push({name:n,bal:mv[n],group:l.parent})}
- const profit=netProfit(period.from,period.to);
- $("main").innerHTML=head("Profit & Loss",period.from+" to "+period.to)+`
- <div class="grid"><div class="card"><h2>Income</h2>${reportTable(inc.sort((a,b)=>b.bal-a.bal),"Total Income")}</div>
- <div class="card"><h2>Expenses</h2>${reportTable(exp.sort((a,b)=>a.bal-b.bal),"Total Expenses")}</div></div>
- <div class="card mt"><h2 style="color:${profit>=0?"#15803d":"#b91c1c"}">Net ${profit>=0?"Profit":"Loss"}: ৳ ${fmt(Math.abs(profit))}</h2>
- <p class="muted">Stock opening/closing adjustment is included only when entered through vouchers or stock ledgers.</p></div>`}
+function viewTrial(){
+ const closing=ledgerBalances('0000-01-01',period.to);
+ const mv=periodMovement(period.from,period.to);
+ const rows=[];
+ for(const n in closing){const l=S.ledgers[n];if(!l)continue;const c=classify(l);
+  const bal=(c==='income'||c==='expense')?(mv[n]||0):closing[n];
+  if(Math.abs(bal)>0.005)rows.push({name:n,bal:bal,group:l.parent})}
+ const priorEnd=new Date(period.from+"T00:00:00");priorEnd.setDate(priorEnd.getDate()-1);
+ const retained=netProfit('0000-01-01',priorEnd.toISOString().slice(0,10));
+ if(Math.abs(retained)>0.005)rows.push({name:'Profit & Loss A/c',bal:retained,group:'Profit & Loss A/c'});
+ _selRow=0;_primeTable('Trial Balance','As on '+period.to,rows,'Grand Total',period.from,period.to)}
 function viewBS(){const bal=ledgerBalances("0000-01-01",period.to);const assets=[],liabs=[];
  for(const n in bal){if(Math.abs(bal[n])<0.005)continue;const l=S.ledgers[n];if(!l)continue;const c=classify(l);
   if(c==="asset")assets.push({name:n,bal:bal[n],group:l.parent});
@@ -1933,7 +1945,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.0";
+const APP_VERSION="2.4.1";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2704,21 +2716,38 @@ function _side(extra){return `<div class="prime-side noprint">
 <button onclick="_filterRows()">Ctrl+F: Filter</button>${extra||''}
 <button onclick="window.print()">P: Print</button><button onclick="go('gateway')">Q: Quit</button></div>`}
 function _bottom(){return `<div class="prime-bottom noprint"><span><b>Q</b>: Quit</span><span><b>Enter</b>: Drill Down</span><span><b>Esc</b>: Back</span><span><b>Space</b>: Select</span><span><b>Alt+F5</b>: Detailed</span><span><b>Ctrl+F</b>: Filter</span></div>`}
+
+const _ERP_ORDER=["Capital Account","Loans (Liability)","Current Liabilities","Fixed Assets","Investments","Current Assets","Branch / Divisions","Sales Accounts","Purchase Accounts","Direct Incomes","Direct Expenses","Indirect Incomes","Indirect Expenses","Misc. Expenses (ASSET)","Suspense A/c","Profit & Loss A/c"];
+function _primaryGroup(g){let cur=g||"Primary",guard=0;
+ while(cur&&cur!=="Primary"&&guard++<20){const par=(S.groups&&S.groups[cur])||BUILTIN_GROUPS[cur]||"";
+  if(!par||par==="Primary")return cur;cur=par}return cur==="Primary"?"Primary":cur}
+function _fmtPeriod(from,to){const f=d=>{const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+ const p=String(d).split("-");return p.length===3?+p[2]+"-"+M[+p[1]-1]+"-"+p[0]:d};return f(from)+" to "+f(to)}
+function _erpShell(title,boxTitle,from,to,inner,grand){
+ return `<div class="prime-wrap"><div class="prime-main"><div class="erp">
+ <div class="erp-strip"><span>${esc(title)}</span><span class="co">${esc(company.toUpperCase())}</span><span class="ctrl">Ctrl + M</span></div>
+ <div class="erp-head"><div class="erp-part">Particulars</div>
+ <div class="erp-box"><div class="bn">${esc(boxTitle||company.toUpperCase())}</div>
+ <div class="bp">${_fmtPeriod(from,to)}</div><div class="bc">Closing Balance</div>
+ <div class="bd"><span>Debit</span><span>Credit</span></div></div></div>
+ ${inner}${grand||""}</div></div>${_side()}</div>${_bottom()}`}
+function _erpGrand(dr,cr){return `<div class="erp-grand"><span class="gl">Grand Total</span><span class="ga">${fmt(dr)}</span><span class="ga">${fmt(cr)}</span></div>`}
 let _lastRender=null;function _rerender(){if(_lastRender)_lastRender()}
 function _filterRows(){const q=prompt('Filter Particulars');if(q===null)return;
  document.querySelectorAll('.prime-tbl tbody tr').forEach(tr=>{tr.style.display=tr.textContent.toLowerCase().includes(q.toLowerCase())?'':'none'})}
-function _groupRows(rows){const g={};rows.forEach(r=>{const k=r.group||'Primary';(g[k]=g[k]||[]).push(r)});
- return Object.keys(g).sort().map(k=>({group:k,bal:g[k].reduce((s,r)=>s+r.bal,0),ledgers:g[k].sort((a,b)=>a.name.localeCompare(b.name))}))}
+function _groupRows(rows){const g={};rows.forEach(r=>{const k=_primaryGroup(r.group);(g[k]=g[k]||[]).push(r)});
+ return Object.keys(g).sort((a,b)=>{const ia=_ERP_ORDER.indexOf(a),ib=_ERP_ORDER.indexOf(b);
+  return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b)})
+  .map(k=>({group:k,bal:g[k].reduce((s,r)=>s+r.bal,0),ledgers:g[k].sort((a,b)=>a.name.localeCompare(b.name))}))}
 function _primeTable(title,sub,rows,totalLabel,from,to){
  _lastRender=()=>_primeTable(title,sub,rows,totalLabel,from,to);
+ stripTitle(title,company);
  const groups=_groupRows(rows);let dr=0,cr=0;rows.forEach(r=>r.bal<0?dr+=-r.bal:cr+=r.bal);
- let body='';groups.forEach((g,i)=>{
-  body+=`<tr class="click prow" tabindex="0" data-act="group" data-g="${esc(g.group)}"><td><b>${esc(g.group)}</b></td><td class="r">${g.bal<0?fmt(-g.bal):''}</td><td class="r">${g.bal>0?fmt(g.bal):''}</td></tr>`;
-  if(_detailed)g.ledgers.forEach(r=>{body+=`<tr class="click prow" tabindex="0" data-act="ledger" data-n="${esc(r.name)}"><td style="padding-left:28px">${esc(r.name)}</td><td class="r">${r.bal<0?fmt(-r.bal):''}</td><td class="r">${r.bal>0?fmt(r.bal):''}</td></tr>`})});
- $("main").innerHTML=head(title,sub)+`<div class="prime-wrap"><div class="card prime-main">
- <div class="prime-head"><span class="prime-part">Particulars</span><span>${esc(company)}<br>${from} to ${to}<br><b>Closing Balance</b></span></div>
- <div class="tblwrap"><table class="prime-tbl"><thead><tr><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead>
- <tbody>${body}</tbody><tfoot><tr class="grand"><th>${totalLabel||'Grand Total'}</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th></tr></tfoot></table></div></div>${_side()}</div>${_bottom()}`;
+ let body='';groups.forEach(g=>{
+  body+=`<tr class="prow" tabindex="0" data-act="group" data-g="${esc(g.group)}"><td><b>${esc(g.group)}</b></td><td class="r" style="width:180px">${g.bal<0?fmt(-g.bal):''}</td><td class="r" style="width:180px">${g.bal>0?fmt(g.bal):''}</td></tr>`;
+  if(_detailed)g.ledgers.forEach(r=>{body+=`<tr class="prow" tabindex="0" data-act="ledger" data-n="${esc(r.name)}"><td style="padding-left:28px">${esc(r.name)}</td><td class="r">${r.bal<0?fmt(-r.bal):''}</td><td class="r">${r.bal>0?fmt(r.bal):''}</td></tr>`})});
+ $("main").innerHTML=_erpShell(title,company.toUpperCase(),from,to,
+  `<table class="erp-tbl prime-tbl"><tbody>${body}</tbody></table>`,_erpGrand(dr,cr));
  document.querySelectorAll('.prow').forEach(tr=>{const act=()=>{if(tr.dataset.act==='group')_groupSummary(tr.dataset.g,rows,from,to,title);
    else ledgerMonthly(tr.dataset.n,from,to)};tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});
  _highlight()}
@@ -2727,12 +2756,12 @@ function _highlight(){const rows=[...document.querySelectorAll('.prow')].filter(
 function _groupSummary(group,rows,from,to,title){
  _drillStack.push(()=>_primeTable(title,from+' to '+to,rows,'Grand Total',from,to));
  _lastRender=()=>_groupSummary(group,rows,from,to,title);
- const led=rows.filter(r=>(r.group||'Primary')===group).sort((a,b)=>a.name.localeCompare(b.name));
+ stripTitle("Group Summary",company);
+ const led=rows.filter(r=>_primaryGroup(r.group)===group).sort((a,b)=>a.name.localeCompare(b.name));
  let dr=0,cr=0;led.forEach(r=>r.bal<0?dr+=-r.bal:cr+=r.bal);
- $("main").innerHTML=head('Group Summary',group+' • '+company)+`<div class="prime-wrap"><div class="card prime-main">
- <div class="tblwrap"><table class="prime-tbl"><thead><tr><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
- ${led.map(r=>`<tr class="click prow" tabindex="0" data-n="${esc(r.name)}"><td>${esc(r.name)}</td><td class="r">${r.bal<0?fmt(-r.bal):''}</td><td class="r">${r.bal>0?fmt(r.bal):''}</td></tr>`).join('')}
- </tbody><tfoot><tr class="grand"><th>Grand Total</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th></tr></tfoot></table></div></div>${_side()}</div>${_bottom()}`;
+ const body=led.map(r=>`<tr class="prow" tabindex="0" data-n="${esc(r.name)}"><td>${esc(r.name)}</td><td class="r" style="width:180px">${r.bal<0?fmt(-r.bal):''}</td><td class="r" style="width:180px">${r.bal>0?fmt(r.bal):''}</td></tr>`).join('');
+ $("main").innerHTML=_erpShell("Group Summary",group,from,to,
+  `<table class="erp-tbl prime-tbl"><tbody>${body}</tbody></table>`,_erpGrand(dr,cr));
  document.querySelectorAll('.prow').forEach(tr=>{const act=()=>ledgerMonthly(tr.dataset.n,from,to);tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});_selRow=0;_highlight()}
 function ledgerMonthly(name,from,to){
  from=from||period.from;to=to||period.to;
@@ -2744,19 +2773,28 @@ function ledgerMonthly(name,from,to){
    if(e.amount<0)months[m].dr+=-e.amount;else months[m].cr+=+e.amount}}}
  const keys=Object.keys(months).sort();let run=opening;const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
  const rows=keys.map(m=>{const d=months[m];run+=d.cr-d.dr;
-  return`<tr class="click prow" tabindex="0" data-m="${m}"><td>${names[+m.slice(5)-1]} ${m.slice(0,4)}</td><td class="r">${fmt(d.dr)}</td><td class="r">${fmt(d.cr)}</td><td class="r">${balText(run)}</td></tr>`}).join('');
+  return`<tr class="click prow" tabindex="0" data-m="${m}"><td>${names[+m.slice(5)-1]} ${m.slice(0,4)}</td><td class="r">${fmt(d.dr)}</td><td class="r">${fmt(d.cr)}<br><span class="muted">${balText(run)}</span></td></tr>`}).join('');
  const max=Math.max(1,...keys.map(m=>months[m].dr+months[m].cr));
- $("main").innerHTML=head('Ledger Monthly Summary',name+' • '+company)+`<div class="prime-wrap"><div class="card prime-main">
- <div class="tblwrap"><table class="prime-tbl"><thead><tr><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Closing Balance</th></tr></thead><tbody>
- <tr><td><i>Opening Balance</i></td><td></td><td></td><td class="r"><i>${balText(opening)}</i></td></tr>${rows}
- </tbody><tfoot><tr class="grand"><th>Grand Total</th><th class="r">${fmt(keys.reduce((s,m)=>s+months[m].dr,0))}</th><th class="r">${fmt(keys.reduce((s,m)=>s+months[m].cr,0))}</th><th class="r">${balText(run)}</th></tr></tfoot></table></div>
- <div class="prime-chart">${keys.map(m=>`<div class="pbar" title="${m}" style="height:${Math.max(4,(months[m].dr+months[m].cr)/max*90)}px"></div>`).join('')}</div>
- <p class="row noprint"><button class="btn2" onclick="ledgerStatement('${jsArg(name)}','${from}','${to}')">Ledger Vouchers</button></p>
- </div>${_side()}</div>${_bottom()}`;
+ stripTitle("Ledger Monthly Summary",company);
+ $("main").innerHTML=_erpShell("Ledger Monthly Summary",name,from,to,
+  `<table class="erp-tbl prime-tbl"><tbody>
+  <tr><td><i>Opening Balance</i></td><td class="r" style="width:180px"></td><td class="r" style="width:180px"><i>${balText(opening)}</i></td></tr>${rows}
+  </tbody></table>
+  <div class="prime-chart">${keys.map(m=>`<div class="pbar" title="${m}" style="height:${Math.max(4,(months[m].dr+months[m].cr)/max*90)}px"></div>`).join('')}</div>
+  <p class="row noprint" style="padding:0 8px"><button class="btn2" onclick="ledgerStatement('${jsArg(name)}','${from}','${to}')">Ledger Vouchers</button></p>`,
+  _erpGrand(keys.reduce((s,m)=>s+months[m].dr,0),keys.reduce((s,m)=>s+months[m].cr,0)));
  document.querySelectorAll('.prow').forEach(tr=>{const act=()=>{const m=tr.dataset.m;
    ledgerStatement(name,m+'-01',m+'-31')};tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});_selRow=0;_highlight()}
-function viewTrial(){const bal=ledgerBalances(period.from,period.to);
- const rows=Object.keys(bal).filter(n=>Math.abs(bal[n])>0.005).map(n=>({name:n,bal:bal[n],group:S.ledgers[n]?S.ledgers[n].parent:''}));
+function viewTrial(){
+ const closing=ledgerBalances('0000-01-01',period.to);
+ const mv=periodMovement(period.from,period.to);
+ const rows=[];
+ for(const n in closing){const l=S.ledgers[n];if(!l)continue;const c=classify(l);
+  const bal=(c==='income'||c==='expense')?(mv[n]||0):closing[n];
+  if(Math.abs(bal)>0.005)rows.push({name:n,bal:bal,group:l.parent})}
+ const priorEnd=new Date(period.from+"T00:00:00");priorEnd.setDate(priorEnd.getDate()-1);
+ const retained=netProfit('0000-01-01',priorEnd.toISOString().slice(0,10));
+ if(Math.abs(retained)>0.005)rows.push({name:'Profit & Loss A/c',bal:retained,group:'Profit & Loss A/c'});
  _selRow=0;_primeTable('Trial Balance','As on '+period.to,rows,'Grand Total',period.from,period.to)}
 function viewBS(){const bal=ledgerBalances('0000-01-01',period.to);const rows=[];
  for(const n in bal){if(Math.abs(bal[n])<0.005)continue;const l=S.ledgers[n];if(!l)continue;
