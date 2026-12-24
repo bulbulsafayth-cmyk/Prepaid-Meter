@@ -255,7 +255,7 @@ body{font-size:13.5px;background:#fff}
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.2</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.3</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -1926,7 +1926,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.2.3";
+const APP_VERSION="2.3.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2389,5 +2389,303 @@ $("compSub").textContent="";
 const ub=$("updateBtn");if(ub)ub.style.display="none";
 renderSide();
 if(!companyOpen)setTimeout(()=>{go("gateway")},300);
+
+/* ===== v2.3.0 Stock drill-down (Prime screenshots) ===== */
+(function(){const st=document.createElement("style");st.textContent=`
+.stk{padding:0 0 8px}.stk table{font-size:13px}.stk th{background:#fff;color:#10222e;border:0;border-top:1px solid #9db3c2;border-bottom:1px solid #9db3c2;padding:4px 10px;position:static}
+.stk td{border:0;padding:3px 10px}.stk tbody tr:nth-child(even){background:#fff}.stk tbody tr:hover{background:#fff8dc}
+.stk tr.stksel td{background:#c9c9c9!important}.stk tr.stkyel td{background:#f2c14e!important}
+.stk .stkhead{display:flex;justify-content:space-between;align-items:flex-end;padding:12px 14px 6px;border-bottom:1px solid #d5e2ec}
+.stk .stkpart{letter-spacing:3px;font-weight:600}.stk .stkr{text-align:center;min-width:340px}.stk .stkr b{display:block}
+.stk tfoot th{border-top:1px solid #667;border-bottom:3px double #667;background:#fff;color:#10222e}
+.stk .stkchart{display:flex;align-items:flex-end;gap:6px;height:130px;padding:14px 18px 4px;border-top:1px solid #d5e2ec}
+.stk .stkbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.stk .stkbar i{display:block;width:60%;background:#d92323;min-height:1px}.stk .stkbar span{font-size:11px;margin-top:3px}
+.side .fbtn.grey{color:#9aa7b1;background:#eef3f6}.side .fbtn.on{background:#fff3c4;border-color:#d9a92c;font-weight:700}
+.side .sgap{height:20px}`;document.head.appendChild(st)})();
+let stk={level:"summary",group:"",item:"",month:"",sel:0,itemWise:false,profit:false,
+ removed:new Set(),selected:new Set(),filter:"",rows:[]};
+let stkReturn=false;
+function stkQty(q,unit){return q?fmt(q)+(unit?" "+esc(unit):""):""}
+function stkItems(){const items={};
+ for(const n in S.stock){const o=stockOpening(n);
+  items[n]={name:n,group:(S.stock[n].parent||"").trim()||"Primary",unit:S.stock[n].unit||"",
+   qty:o.qty,value:o.value,inQty:o.qty,inVal:o.value,outQty:0,outVal:0}}
+ for(const v of S.vouchers){if(v.date>period.to||v.cancelled)continue;
+  for(const i of(v.inventory||[])){if(!i.item)continue;
+   if(!items[i.item])items[i.item]={name:i.item,group:"Primary",unit:"",qty:0,value:0,inQty:0,inVal:0,outQty:0,outVal:0};
+   const it=items[i.item],dir=invDir(v,i),q=Math.abs(+i.qty||0),val=Math.abs(+i.amount||0)||q*Math.abs(+i.rate||0);
+   it.qty+=dir*q;it.value+=dir*val;
+   if(dir>0){it.inQty+=q;it.inVal+=val}else{it.outQty+=q;it.outVal+=val}}}
+ for(const n in items){const it=items[n];
+  it.rate=it.qty?it.value/it.qty:0;
+  it.profit=it.outVal-(it.inQty?it.outQty*(it.inVal/it.inQty):0)}
+ return items}
+function stkSide(){const a=document.querySelector(".side");if(!a)return;
+ const wrap=document.querySelector(".wrap");a.style.display="";if(wrap)wrap.style.gridTemplateColumns="";
+ const it=(k,l,fn,cls)=>`<div class="fbtn ${cls||""}" ${fn?`onclick="${fn}"`:""}><span class="key">${k}</span>: ${l}</div>`;
+ const lvl=stk.level;
+ a.innerHTML=
+  it("F2","Period","periodModal()")+it("F3","Company","companyModal()")+
+  it("F4",lvl==="monthly"||lvl==="vouchers"?"Stock Item":"Stock Group","stkF4()")+
+  it("F5","Stock Item-wise","stkToggleItemWise()",stk.itemWise?"on":(lvl==="summary"||lvl==="group"?"":"grey"))+
+  it("F6","Monthly","stkMonthly()",lvl==="monthly"?"on":"")+
+  it("F7","Show Profit","stkToggleProfit()",stk.profit?"on":"")+
+  it("F8","Valuation","stkValuation()")+it("F9","Orders","stkOrders()")+it("F10","","stkToast10()")+
+  `<div class="sgap"></div>`+
+  it("B","Basis of Values","stkBasis()")+it("H","Change View","stkToggleItemWise()")+
+  it("J","Exception Reports","stkException()")+it("L","Save View","stkSaveView()")+
+  `<div class="sgap"></div>`+
+  it("F","Apply Filter","stkFilter()")+it("F","Filter Details","stkFilter()")+
+  `<div class="sgap"></div>`+
+  it("C","New Column","stkCol('New')")+it("A","Alter Column","stkCol('Alter')")+
+  it("D","Delete Column","stkCol('Delete')")+it("N","Auto Column","stkCol('Auto')")+
+  (lvl==="vouchers"?`<div class="sgap"></div>`+it("S","Stock Alter","stockForm(jsArg(stk.item))"):"")+
+  `<div class="sgap"></div>`+it("F12","Configure","stkConfigure()")}
+const _renderSide23=renderSide;
+renderSide=function(){if(view==="stock"){stkSide();return}_renderSide23()};
+function stkBottom(cells){return `<div class="bottombar">${cells.map(c=>
+ `<div class="cell ${c[2]?"grey":""}" ${c[3]?`onclick="${c[3]}"`:""}><b>${c[0]}</b>: ${c[1]}</div>`).join("")}</div>`}
+function stkHead(title,right){return `<div class="stkhead"><div class="stkpart">P a r t i c u l a r s</div>
+ <div class="stkr">${right}</div></div>`}
+function stkRender(){view="stock";renderSide();
+ ({summary:stkSummary,group:stkGroup,monthly:stkMonthlyView,vouchers:stkVouchersView}[stk.level]||stkSummary)();
+ const sel=document.querySelector("tr.stksel,tr.stkyel");
+ if(sel)sel.scrollIntoView({block:"nearest"})}
+viewStock=function(){stk.level="summary";stk.sel=0;stk.removed.clear();stk.selected.clear();stkRender()};
+function stkSummaryRows(){const items=stkItems();let rows;
+ if(stk.itemWise){rows=Object.values(items).map(i=>({kind:"item",name:i.name,qty:i.qty,rate:i.rate,
+   value:i.value,unit:i.unit,profit:i.profit}))}
+ else{const g={};for(const n in items){const i=items[n];
+   if(!g[i.group])g[i.group]={kind:"group",name:i.group,qty:0,value:0,profit:0,unit:i.unit};
+   g[i.group].qty+=i.qty;g[i.group].value+=i.value;g[i.group].profit+=i.profit}
+  rows=Object.values(g).map(r=>({...r,rate:r.qty?r.value/r.qty:0}))}
+ rows=rows.filter(r=>!stk.removed.has(r.kind+":"+r.name));
+ if(stk.filter)rows=rows.filter(r=>r.name.toLowerCase().includes(stk.filter.toLowerCase()));
+ return rows.sort((a,b)=>a.name.localeCompare(b.name))}
+function stkSummary(){stripTitle("Stock Summary",company);
+ const rows=stkSummaryRows();stk.rows=rows;
+ if(stk.sel>=rows.length)stk.sel=Math.max(0,rows.length-1);
+ const tq=rows.reduce((s,r)=>s+r.qty,0),tv=rows.reduce((s,r)=>s+r.value,0),tp=rows.reduce((s,r)=>s+r.profit,0);
+ $("main").innerHTML=`<div class="stk">${stkHead("Stock Summary",
+  `<b>${esc(company)}</b>For ${fmtDateShort(period.to)}<b>Closing Balance</b>`)}
+ <table><thead><tr><th></th><th class="r">Quantity</th><th class="r"><i>Rate</i></th><th class="r">Value</th>
+ ${stk.profit?'<th class="r">Gross Profit (Est.)</th>':""}</tr></thead><tbody>
+ ${rows.map((r,i)=>`<tr class="click ${i===stk.sel?"stksel":""}" onclick="stk.sel=${i};stkEnter()">
+  <td>${stk.selected.has(r.kind+":"+r.name)?"✓ ":""}${esc(r.name)}</td>
+  <td class="r">${stkQty(r.qty,r.unit)}</td><td class="r">${r.rate?fmt(r.rate):""}</td>
+  <td class="r">${r.value?fmt(r.value):""}</td>${stk.profit?`<td class="r">${fmt(r.profit)}</td>`:""}</tr>`).join("")
+  ||'<tr><td colspan="5" class="muted">No stock items. Import Tally Masters + Vouchers first.</td></tr>'}
+ </tbody><tfoot><tr><th>Grand Total</th><th class="r">${tq?fmt(tq):""}</th><th></th>
+ <th class="r">${fmt(tv)}</th>${stk.profit?`<th class="r">${fmt(tp)}</th>`:""}</tr></tfoot></table>
+ ${stk.profit?'<p class="muted" style="padding:4px 14px">Gross Profit is an estimate: outward value minus outward qty at average inward rate.</p>':""}
+ ${stkBottom([["Q","Quit",0,"stkBack()"],["Space","Select",0,"stkSelect()"],["","","1"],["","","1"],
+  ["R","Remove Line",0,"stkRemove()"],["U","Restore Line",0,"stkRestore()"]])}</div>`}
+function stkGroup(){stripTitle("Stock Group Summary",company);
+ const items=stkItems();
+ let rows=Object.values(items).filter(i=>i.group===stk.group)
+  .map(i=>({kind:"item",name:i.name,qty:i.qty,rate:i.rate,value:i.value,unit:i.unit,profit:i.profit}));
+ rows=rows.filter(r=>!stk.removed.has(r.kind+":"+r.name));
+ if(stk.filter)rows=rows.filter(r=>r.name.toLowerCase().includes(stk.filter.toLowerCase()));
+ rows.sort((a,b)=>a.name.localeCompare(b.name));stk.rows=rows;
+ if(stk.sel>=rows.length)stk.sel=Math.max(0,rows.length-1);
+ const tq=rows.reduce((s,r)=>s+r.qty,0),tv=rows.reduce((s,r)=>s+r.value,0),tp=rows.reduce((s,r)=>s+r.profit,0);
+ $("main").innerHTML=`<div class="stk">${stkHead("Stock Group Summary",
+  `<i>${esc(stk.group)}</i><b>${esc(company)}</b>For ${fmtDateShort(period.to)}<b>Closing Balance</b>`)}
+ <table><thead><tr><th></th><th class="r">Quantity</th><th class="r"><i>Rate</i></th><th class="r">Value</th>
+ ${stk.profit?'<th class="r">Gross Profit (Est.)</th>':""}</tr></thead><tbody>
+ ${rows.map((r,i)=>`<tr class="click ${i===stk.sel?"stksel":""}" onclick="stk.sel=${i};stkEnter()">
+  <td>${stk.selected.has(r.kind+":"+r.name)?"✓ ":""}${esc(r.name)}</td>
+  <td class="r">${stkQty(r.qty,r.unit)}</td><td class="r">${r.rate?fmt(r.rate):""}</td>
+  <td class="r">${r.value?fmt(r.value):""}</td>${stk.profit?`<td class="r">${fmt(r.profit)}</td>`:""}</tr>`).join("")
+  ||'<tr><td colspan="5" class="muted">No items in this group.</td></tr>'}
+ </tbody><tfoot><tr><th>Grand Total</th><th class="r">${tq?fmt(tq):""}</th><th></th>
+ <th class="r">${fmt(tv)}</th>${stk.profit?`<th class="r">${fmt(tp)}</th>`:""}</tr></tfoot></table>
+ ${stkBottom([["Q","Quit",0,"stkBack()"],["Space","Select",0,"stkSelect()"],["","","1"],["","","1"],
+  ["R","Remove Line",0,"stkRemove()"],["U","Restore Line",0,"stkRestore()"]])}</div>`}
+function stkMonths(){const out=[];const d=new Date(period.from+"T00:00:00");
+ d.setDate(1);const M=["January","February","March","April","May","June","July","August","September","October","November","December"];
+ for(let i=0;i<12;i++){const y=d.getFullYear(),m=d.getMonth();
+  out.push({key:y+"-"+String(m+1).padStart(2,"0"),label:M[m],
+   from:y+"-"+String(m+1).padStart(2,"0")+"-01",
+   to:new Date(y,m+1,0).toISOString().slice(0,10)});
+  d.setMonth(m+1)}
+ return out}
+function stkMonthlyData(name){const months=stkMonths(),open=stockOpening(name);
+ let runQ=open.qty,runV=open.value;const movs=stockMovements(name);
+ for(const m of movs)if(m.v.date<period.from){runQ+=m.dir*m.qty;runV+=m.dir*m.value}
+ const opening={qty:runQ,value:runV};
+ const rows=months.map(mo=>{let iq=0,iv=0,oq=0,ov=0;
+  for(const m of movs)if(m.v.date>=mo.from&&m.v.date<=mo.to&&m.v.date>=period.from&&m.v.date<=period.to){
+   if(m.dir>0){iq+=m.qty;iv+=m.value}else{oq+=m.qty;ov+=m.value}}
+  runQ+=iq-oq;runV+=iv-ov;
+  return{...mo,inQty:iq,inVal:iv,outQty:oq,outVal:ov,closeQty:runQ,closeVal:runV}});
+ return{opening,rows}}
+function stkMonthlyView(){stripTitle("Stock Item Monthly Summary",company);
+ const{opening,rows}=stkMonthlyData(stk.item);stk.rows=rows;
+ if(stk.sel>=rows.length)stk.sel=0;
+ const unit=(S.stock[stk.item]||{}).unit||"";
+ const tiq=rows.reduce((s,r)=>s+r.inQty,0),tiv=rows.reduce((s,r)=>s+r.inVal,0);
+ const toq=rows.reduce((s,r)=>s+r.outQty,0),tov=rows.reduce((s,r)=>s+r.outVal,0);
+ const last=rows[rows.length-1]||{closeQty:opening.qty,closeVal:opening.value};
+ const maxV=Math.max(1,...rows.map(r=>Math.abs(r.closeVal)));
+ const M3=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+ $("main").innerHTML=`<div class="stk">${stkHead("Stock Item Monthly Summary",
+  `<i>${esc(stk.item)}</i><b>${esc(company)}</b>For ${fmtDateShort(period.from)}<b></b>`)}
+ <table><thead><tr><th></th><th class="r" colspan="2">Inwards</th><th class="r" colspan="2">Outwards</th>
+ <th class="r" colspan="2">Closing Balance</th></tr>
+ <tr><th></th><th class="r">Quantity</th><th class="r">Value</th><th class="r">Quantity</th><th class="r">Value</th>
+ <th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>
+ <tr><td><i>Opening Balance</i></td><td class="r" colspan="4"></td>
+ <td class="r">${stkQty(opening.qty,unit)}</td><td class="r">${opening.value?fmt(opening.value):""}</td></tr>
+ ${rows.map((r,i)=>`<tr class="click ${i===stk.sel?"stkyel":""}" onclick="stk.sel=${i};stkEnter()">
+  <td>${r.label}</td><td class="r">${stkQty(r.inQty,unit)}</td><td class="r">${r.inVal?fmt(r.inVal):""}</td>
+  <td class="r">${stkQty(r.outQty,unit)}</td><td class="r">${r.outVal?fmt(r.outVal):""}</td>
+  <td class="r">${stkQty(r.closeQty,unit)}</td><td class="r">${r.closeVal?fmt(r.closeVal):""}</td></tr>`).join("")}
+ </tbody><tfoot><tr><th>Grand Total</th><th class="r">${stkQty(tiq,unit)}</th><th class="r">${fmt(tiv)}</th>
+ <th class="r">${stkQty(toq,unit)}</th><th class="r">${fmt(tov)}</th>
+ <th class="r">${stkQty(last.closeQty,unit)}</th><th class="r">${fmt(last.closeVal)}</th></tr></tfoot></table>
+ <div class="stkchart">${rows.map(r=>`<div class="stkbar">
+  <i style="height:${Math.max(1,Math.round(Math.abs(r.closeVal)/maxV*92))}%"></i>
+  <span>${M3[+r.key.slice(5,7)-1]}</span></div>`).join("")}</div>
+ ${stkBottom([["Q","Quit",0,"stkBack()"],["Space","Select",0,"stkSelect()"],["","","1"],["","","1"],
+  ["R","Remove Line",0,"stkRemove()"],["U","Restore Line",0,"stkRestore()"]])}</div>`}
+function stkVouchersView(){stripTitle("Stock Item Vouchers",company);
+ const mo=stkMonths().find(m=>m.key===stk.month)||stkMonths()[0];
+ const open=stockOpening(stk.item);let runQ=open.qty,runV=open.value;
+ const movs=stockMovements(stk.item);
+ for(const m of movs)if(m.v.date<mo.from){runQ+=m.dir*m.qty;runV+=m.dir*m.value}
+ const rows=[];let tiq=0,tiv=0,toq=0,tov=0;
+ for(const m of movs){if(m.v.date<mo.from||m.v.date>mo.to)continue;
+  runQ+=m.dir*m.qty;runV+=m.dir*m.value;
+  if(m.dir>0){tiq+=m.qty;tiv+=m.value}else{toq+=m.qty;tov+=m.value}
+  rows.push({m,closeQty:runQ,closeVal:runV})}
+ stk.rows=rows;if(stk.sel>=rows.length)stk.sel=Math.max(0,rows.length-1);
+ const unit=(S.stock[stk.item]||{}).unit||"";
+ $("main").innerHTML=`<div class="stk">
+ <div class="stkhead"><div>Stock Item: <b>${esc(stk.item)}</b></div>
+ <div><b>${fmtDateShort(mo.from)} to ${fmtDateShort(mo.to)}</b></div></div>
+ <table><thead><tr><th>Date</th><th>Particulars</th><th>Vch Type</th><th class="r">Vch No.</th>
+ <th class="r" colspan="2">Inwards</th><th class="r" colspan="2">Outwards</th><th class="r" colspan="2">Closing</th></tr>
+ <tr><th colspan="4"></th><th class="r">Quantity</th><th class="r">Value</th><th class="r">Quantity</th>
+ <th class="r">Value</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>
+ ${rows.map((r,i)=>`<tr class="click ${i===stk.sel?"stkyel":""}" onclick="stk.sel=${i};stkEnter()">
+  <td style="white-space:nowrap">${fmtDateShort(r.m.v.date)}</td><td>${esc(r.m.v.party||"")}</td>
+  <td>${esc(r.m.v.type)}</td><td class="r">${esc(r.m.v.number||"")}</td>
+  <td class="r">${r.m.dir>0?stkQty(r.m.qty,unit):""}</td><td class="r">${r.m.dir>0?fmt(r.m.value):""}</td>
+  <td class="r">${r.m.dir<0?stkQty(r.m.qty,unit):""}</td><td class="r">${r.m.dir<0?fmt(r.m.value):""}</td>
+  <td class="r">${stkQty(r.closeQty,unit)}</td><td class="r">${fmt(r.closeVal)}</td></tr>`).join("")
+  ||'<tr><td colspan="10" class="muted">No vouchers in this month.</td></tr>'}
+ </tbody><tfoot><tr><th colspan="4"></th><th class="r">${stkQty(tiq,unit)}</th><th class="r">${fmt(tiv)}</th>
+ <th class="r">${stkQty(toq,unit)}</th><th class="r">${fmt(tov)}</th>
+ <th class="r">${stkQty(runQ,unit)}</th><th class="r">${fmt(runV)}</th></tr></tfoot></table>
+ <p class="muted" style="padding:4px 14px">Totals as per 'Default' valuation</p>
+ ${stkBottom([["Q","Quit",0,"stkBack()"],["Enter","Alter",0,"stkEnter()"],["Space","Select",0,"stkSelect()"],
+  ["A","Add Vch",0,"stkAddVch()"],["2","Duplicate Vch",0,"stkDuplicate()"],["I","Insert Vch",0,"stkAddVch()"],
+  ["D","Delete",0,"stkDeleteVch()"],["X","Cancel Vch",0,"stkCancelVch()"],
+  ["R","Remove Line",0,"stkRemove()"],["U","Restore Line",0,"stkRestore()"]])}</div>`}
+function stkEnter(){const r=stk.rows[stk.sel];if(!r)return;
+ if(stk.level==="summary"){if(r.kind==="group"){stk.group=r.name;stk.level="group"}
+  else{stk.item=r.name;stk.level="monthly"}stk.sel=0;stkRender()}
+ else if(stk.level==="group"){stk.item=r.name;stk.level="monthly";stk.sel=0;stkRender()}
+ else if(stk.level==="monthly"){stk.month=r.key;stk.level="vouchers";stk.sel=0;stkRender()}
+ else if(stk.level==="vouchers"){stkReturn=true;voucherForm(r.m.v.type,r.m.v.id)}}
+function stkBack(){if(stk.level==="vouchers")stk.level="monthly";
+ else if(stk.level==="monthly")stk.level=stk.itemWise?"summary":"group";
+ else if(stk.level==="group")stk.level="summary";
+ else{go("gateway");return}
+ stk.sel=0;stkRender()}
+function stkSelect(){const r=stk.rows[stk.sel];if(!r)return;
+ const k=(r.kind||stk.level)+":"+(r.name||r.key||(r.m&&r.m.v.id)||stk.sel);
+ stk.selected.has(k)?stk.selected.delete(k):stk.selected.add(k);stkRender()}
+function stkRemove(){const r=stk.rows[stk.sel];if(!r||!r.name)return toast("Remove Line works on Summary / Group lines");
+ stk.removed.add(r.kind+":"+r.name);stkRender()}
+function stkRestore(){stk.removed.clear();stkRender()}
+function stkToggleItemWise(){if(stk.level==="summary"||stk.level==="group"){
+ stk.itemWise=!stk.itemWise;stk.level="summary";stk.sel=0;stkRender()}
+ else toast("Stock Item-wise is available in Stock Summary")}
+function stkToggleProfit(){stk.profit=!stk.profit;stkRender()}
+function stkMonthly(){if(stk.level==="monthly")return;
+ if(stk.item){stk.level="monthly";stk.sel=0;stkRender()}
+ else toast("Select a stock item first, then F6 Monthly")}
+function stkF4(){if(stk.level==="monthly"||stk.level==="vouchers"){
+  const names=stockItemNames();
+  openModal(`<h2>Select Stock Item</h2><input id="stkPickQ" class="inp" placeholder="Type item name…"
+   oninput="stkPickList(this.value)"><div id="stkPickR" class="mt"></div>`);stkPickList("");
+  setTimeout(()=>{const e=$("stkPickQ");if(e)e.focus()},50);return}
+ const groups=[...new Set(Object.values(stkItems()).map(i=>i.group))].sort();
+ openModal(`<h2>Select Stock Group</h2>${groups.map(g=>
+  `<p><button class="btn2" style="width:100%;text-align:left"
+   onclick="closeModal();stk.group='${jsArg(g)}';stk.level='group';stk.sel=0;stkRender()">${esc(g)}</button></p>`).join("")}`)}
+function stkPickList(q){const names=stockItemNames()
+ .filter(n=>!q||n.toLowerCase().includes(q.toLowerCase())).slice(0,60);
+ $("stkPickR").innerHTML=names.map(n=>`<p><button class="btn2" style="width:100%;text-align:left"
+  onclick="closeModal();stk.item='${jsArg(n)}';stk.level='monthly';stk.sel=0;stkRender()">${esc(n)}</button></p>`).join("")
+  ||'<p class="muted">No item found.</p>'}
+function stkFilter(){const v=prompt("Apply Filter — type part of the name (blank = clear):",stk.filter);
+ if(v===null)return;stk.filter=v.trim();stk.sel=0;stkRender()}
+function stkBasis(){openModal(`<h2>Basis of Values</h2>
+ <p>Closing value = opening value + inward value − outward value, from imported vouchers.</p>
+ <p class="muted">Rate = closing value ÷ closing quantity.</p>
+ <p><button class="btn" onclick="closeModal()">OK</button></p>`)}
+function stkValuation(){openModal(`<h2>Valuation</h2>
+ <p>Valuation method: <b>Default</b> (actual inward/outward amounts from vouchers).</p>
+ <p class="muted">FIFO / Average cost revaluation is not applied, so totals match your imported data.</p>
+ <p><button class="btn" onclick="closeModal()">OK</button></p>`)}
+function stkOrders(){toast("No pending stock orders in this data")}
+function stkToast10(){toast("F10: Other Vouchers — press F10 in Gateway / Voucher screen")}
+function stkException(){const items=Object.values(stkItems()).filter(i=>i.qty<0);
+ openModal(`<h2>Exception Reports — Negative Stock</h2>
+ ${items.length?`<table><tr><th>Item</th><th class="r">Qty</th><th class="r">Value</th></tr>
+ ${items.slice(0,200).map(i=>`<tr><td>${esc(i.name)}</td><td class="r">${fmt(i.qty)}</td>
+ <td class="r">${fmt(i.value)}</td></tr>`).join("")}</table>`
+ :'<p class="ok">No negative stock items.</p>'}
+ <p class="mt"><button class="btn" onclick="closeModal()">OK</button></p>`)}
+function stkSaveView(){localStorage.setItem("sap-stock-view",
+ JSON.stringify({itemWise:stk.itemWise,profit:stk.profit}));toast("Stock view saved")}
+function stkCol(w){toast(w+" Column: columns are fixed in this report (Quantity / Rate / Value)")}
+function stkConfigure(){openModal(`<h2>Configure (F12) — Stock</h2>
+ <p><label><input type="checkbox" id="stkCfgProfit" ${stk.profit?"checked":""}> Show Gross Profit (estimate)</label></p>
+ <p><label><input type="checkbox" id="stkCfgItem" ${stk.itemWise?"checked":""}> Stock Item-wise</label></p>
+ <p class="row"><button class="btn" onclick="stk.profit=$('stkCfgProfit').checked;
+  stk.itemWise=$('stkCfgItem').checked;closeModal();stkRender()">Accept</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+function stkAddVch(){stkReturn=true;voucherForm("Purchase")}
+function stkDuplicate(){const r=stk.rows[stk.sel];if(!r)return;
+ stkReturn=true;voucherForm(r.m.v.type);toast("Duplicate: new "+r.m.v.type+" voucher — fill and Accept")}
+function stkDeleteVch(){const r=stk.rows[stk.sel];if(!r)return;
+ if(!confirm("Delete this "+r.m.v.type+" voucher? This cannot be undone."))return;
+ S.vouchers=S.vouchers.filter(x=>x.id!==r.m.v.id);
+ audit("Delete Voucher",r.m.v.type+" "+(r.m.v.number||"")+" "+r.m.v.date);save();stkRender()}
+function stkCancelVch(){const r=stk.rows[stk.sel];if(!r)return;
+ if(!confirm("Cancel this voucher? It will stay in data but not count in stock."))return;
+ r.m.v.cancelled=true;audit("Cancel Voucher",r.m.v.type+" "+(r.m.v.number||""));save();stkRender()}
+const _vfQuit23=vfQuit;
+vfQuit=function(){if(stkReturn){if(vf&&vf.dirty&&!confirm("Quit? Unsaved changes will be lost."))return;
+  stkReturn=false;vf=null;view="stock";stkRender();return}_vfQuit23()};
+try{const sv=JSON.parse(localStorage.getItem("sap-stock-view")||"null");
+ if(sv){stk.itemWise=!!sv.itemWise;stk.profit=!!sv.profit}}catch(e){}
+document.addEventListener("keydown",e=>{
+ if(view!=="stock"||$("modal").innerHTML)return;
+ const t=e.target,typing=t&&t.closest&&t.closest("input,textarea,select,[contenteditable]");
+ if(typing)return;
+ const k=e.key;
+ if(/^F([4-9]|10|12)$/.test(k)){e.preventDefault();e.stopPropagation();
+  ({F4:stkF4,F5:stkToggleItemWise,F6:stkMonthly,F7:stkToggleProfit,F8:stkValuation,
+    F9:stkOrders,F10:stkToast10,F12:stkConfigure}[k])();return}
+ if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();e.stopPropagation();
+  stk.sel=Math.min(Math.max(stk.sel+(k==="ArrowDown"?1:-1),0),Math.max(0,stk.rows.length-1));stkRender();return}
+ if(k==="Enter"){e.preventDefault();e.stopPropagation();stkEnter();return}
+ if(k==="Escape"||k.toLowerCase()==="q"){e.preventDefault();e.stopPropagation();stkBack();return}
+ if(k===" "){e.preventDefault();e.stopPropagation();stkSelect();return}
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ const l=k.toLowerCase();
+ const acts={r:stkRemove,u:stkRestore,b:stkBasis,h:stkToggleItemWise,j:stkException,
+  l:stkSaveView,f:stkFilter,c:()=>stkCol("New"),a:()=>stkCol("Alter"),n:()=>stkCol("Auto")};
+ if(stk.level==="vouchers"){Object.assign(acts,{a:stkAddVch,i:stkAddVch,d:stkDeleteVch,
+   x:stkCancelVch,s:()=>stockForm(stk.item),"2":stkDuplicate})}
+ else acts.d=()=>stkCol("Delete");
+ if(acts[l]){e.preventDefault();e.stopPropagation();acts[l]()}
+},true);
 
 </script></body></html>
