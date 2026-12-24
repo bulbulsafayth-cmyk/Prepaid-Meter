@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sheba Accounts Prime</title>
+<title>Sheba Apex</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2048%2044%22%20aria-label%3D%22Sheba%20Apex%20logo%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sapg%22%20x1%3D%220%22%20y1%3D%221%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d6fb8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2312b5a5%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M24%203%20L45%2041%20L36.5%2041%20L24%2018%20L17%2031%20L28%2031%20L31.5%2037%20L11%2037%20L6%2041%20L3%2041%20Z%22%20fill%3D%22url%28%23sapg%29%22%2F%3E%3Cpath%20d%3D%22M14%2024%20Q24%2015%2034%2024%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Inter,Arial,sans-serif;background:#e9eff6;color:#0f172a;font-size:14.5px;line-height:1.45}
 button,input,select,textarea{font:inherit}button{cursor:pointer}
@@ -254,7 +255,7 @@ body{font-size:13.5px;background:#fff}
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo"><div class="l1">Sheba</div><div class="l2">Accounts <b>Prime</b> <span id="appVersion" style="font-size:11px">v2.2</span></div><div class="sub" id="compSub" style="color:#cfe0e0;font-size:11px"></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="40" viewBox="0 0 48 44" aria-label="Sheba Apex logo"><defs><linearGradient id="sapg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1d6fb8"/><stop offset="1" stop-color="#12b5a5"/></linearGradient></defs><path d="M24 3 L45 41 L36.5 41 L24 18 L17 31 L28 31 L31.5 37 L11 37 L6 41 L3 41 Z" fill="url(#sapg)"/><path d="M14 24 Q24 15 34 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.2</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -266,7 +267,7 @@ body{font-size:13.5px;background:#fff}
 <span onclick="window.print()"><u>P</u>: Print</span>
 <span onclick="helpModal()">F1: Help</span>
 </nav></div></header>
-<div class="gwstrip"><span id="gwStripTitle">Gateway of Sheba Accounts</span><span class="upd" id="updateBtn" onclick="checkForUpdate()" style="display:none">&#8635; Refresh / Update</span><span class="x" title="Quit" onclick="view==='voucher'?vfQuit():go('gateway')">&#10005;</span></div>
+<div class="gwstrip"><span id="gwStripTitle">Gateway of Sheba Apex</span><span class="upd" id="updateBtn" onclick="checkForUpdate()" style="display:none">&#8635; Refresh / Update</span><span class="x" title="Quit" onclick="view==='voucher'?vfQuit():go('gateway')">&#10005;</span></div>
 <input type="file" id="restoreFile" accept=".json" hidden onchange="restoreJSON(this)">
 <input type="file" id="jsonImpFile" accept=".json" hidden onchange="importJSONExchange(this)">
 <input type="file" id="csvImpFile" accept=".csv" hidden onchange="importLedgersCSV(this)">
@@ -294,7 +295,7 @@ async function loadCompany(){S=await idbGet(company)||blankState();for(const g i
  ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
 function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
-function head(t,sub){return `<div class="muted">Gateway of Sheba Accounts</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
+function head(t,sub){return `<div class="muted">Gateway of Sheba Apex</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
 function fmtDateShort(iso){if(!iso)return"—";const d=new Date(iso+"T00:00:00");const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return d.getDate()+"-"+M[d.getMonth()]+"-"+String(d.getFullYear()).slice(2)}
 function lastEntryDate(){let m="";for(const v of S.vouchers)if(v.date>m)m=v.date;return m}
 const GW_ITEMS=[
@@ -335,7 +336,7 @@ function viewGateway(){const sel=gwSelectable();if(!sel.includes(gwSel))gwSel=se
   <p class="muted" style="margin-top:10px">${backupStatusText()}</p>
   <p class="muted noprint" style="margin-top:14px">Keyboard: <b>D-A-L</b> Ledger • <b>D-I-M-I</b> Stock Item Analysis • <b>I-I-A</b> Stock Item Alter • <b>A-G-A</b> Group Alter • <b>A-L-A</b> Ledger Alter • <b>↑↓ + Enter</b> menu • <b>Alt+F</b> Find • <b>Alt+G</b> Go To</p>
  </div>
- <div class="gwpanel"><div class="gwh">Gateway of Sheba Accounts</div><div class="gwbody">
+ <div class="gwpanel"><div class="gwh">Gateway of Sheba Apex</div><div class="gwbody">
  ${GW_ITEMS.map((it,i)=>it.sec?`<div class="sec">${it.sec}</div>`:`<div class="gwitem${i===gwSel?" sel":""}" data-i="${i}" onmouseenter="gwSel=${i};renderGwSel()" onclick="gwActivate(${i})">${it.label}${it.hk?`<span class="hk">${it.hk}</span>`:""}</div>`).join("")}
  </div></div></div>`;
  const other=company==="Sheba Distribution"?"Lohagara Office":"Sheba Distribution";
@@ -349,7 +350,7 @@ function alterMenu(){openModal(`<h2>Alter</h2>
 function moreReports(){openModal(`<h2>Display More Reports</h2>
  ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Cash / Bank Book","viewReportHub('cashbank')"],["Group Summary","viewReportHub('group')"],["Sales Register","viewReportHub('salesreg')"],["Purchase Register","viewReportHub('purchasereg')"],["Outstanding / Due","go('outstanding')"],["Ageing Analysis","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Funds Flow","viewReportHub('fundsflow')"],["Banking Activities","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["VAT (Mushak) Summary — Estimate","viewReportHub('vat')"],["TDS / VDS Summary — Estimate","viewReportHub('tds')"],["Smart Dashboard","go('dashboard')"],["Edit Log","go('editlog')"],["Verify Data","viewReportHub('verify')"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
-function quitApp(){if(confirm("Quit Sheba Accounts Prime? Your data is saved on this PC.")){try{window.close()}catch(e){}toast("You can close this window now. Data is saved.")}}
+function quitApp(){if(confirm("Quit Sheba Apex? Your data is saved on this PC.")){try{window.close()}catch(e){}toast("You can close this window now. Data is saved.")}}
 function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
  let ca=0,cl=0,debt=0,equity=0,sales=0,grossExp=0,netExp=0,recv=0,pay=0;
  for(const n in bal){const l=S.ledgers[n];if(!l)continue;const chain=groupChain(l.parent),cls=classify(l),b=bal[n];
@@ -408,7 +409,7 @@ function helpModal(){openModal(`<h2>Help — Shortcuts (F1)</h2>
  ["Alt+F","Find in masters and transactions"],["Alt+G","Go To"],["Alt+K/Y/Z/O/E/M/P","Company / Data / Exchange / Import / Export / Share / Print"],
  ["↑ ↓ + Enter","Gateway menu navigation"],["Esc","Back / Gateway"]]
  .map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join("")}</table>
- <p class="muted mt">Sheba Accounts Prime <span id="helpVer"></span> — data stays on this PC, works offline, updates by Refresh.</p>`)}
+ <p class="muted mt">Sheba Apex <span id="helpVer"></span> — data stays on this PC, works offline, updates by Refresh.</p>`)}
 /* ---------- accounting engine: Tally sign, negative = Debit, positive = Credit ---------- */
 function groupChain(parent){const seen=[];let g=parent;while(g&&g!=="Primary"&&!seen.includes(g)){seen.push(g);g=S.groups[g]}return seen}
 function classify(ledger){const chain=groupChain(ledger.parent||"");
@@ -1334,8 +1335,8 @@ function download(name,content,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function backupJSON(){ensureSettings();S.settings.backup.last=new Date().toISOString();
- download(company.replace(/\s+/g,"-")+"-Backup-"+today()+".json",
- JSON.stringify({app:"Sheba Accounts Prime",company,exportedAt:new Date().toISOString(),state:S}),"application/json");
+ download("Sheba-Apex-Backup-"+company.replace(/\s+/g,"-")+"-"+today()+".json",
+ JSON.stringify({app:"Sheba Apex",company,exportedAt:new Date().toISOString(),state:S}),"application/json");
  audit("Backup",company);save();toast("Backup downloaded. Keep it in a safe place.")}
 async function restoreJSON(input){const f=input.files[0];if(!f)return;
  try{const data=JSON.parse(await f.text());if(!data.state||!data.state.ledgers)throw new Error("bad file");
@@ -1650,12 +1651,12 @@ function splitYearModal(){const years=[...new Set(S.vouchers.map(v=>v.date.slice
  openModal(`<h2>Split Data by Year</h2><p class="muted">Download one year's vouchers as JSON. Current data is not deleted.</p>
  ${years.map(y=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="exportYearJSON('${y}')">${y} — ${S.vouchers.filter(v=>v.date.startsWith(y)).length.toLocaleString()} vouchers</button></p>`).join("")||'<p class="muted">No vouchers yet.</p>'}`)}
 function exportYearJSON(y){download(company.replace(/\s+/g,"-")+"-"+y+".json",
- JSON.stringify({app:"Sheba Accounts Prime",company,year:y,ledgers:S.ledgers,groups:S.groups,stock:S.stock,
+ JSON.stringify({app:"Sheba Apex",company,year:y,ledgers:S.ledgers,groups:S.groups,stock:S.stock,
  vouchers:S.vouchers.filter(v=>v.date.startsWith(y))}),"application/json");audit("Split Year Export",y);save()}
 /* ---------- JSON / Excel exchange, email ---------- */
 function exportJSONExchange(){const list=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to);
  download(company.replace(/\s+/g,"-")+"-Exchange-"+period.from+"-"+period.to+".json",
- JSON.stringify({app:"Sheba Accounts Prime",format:"json-exchange",company,period,groups:S.groups,ledgers:S.ledgers,stock:S.stock,vouchers:list}),
+ JSON.stringify({app:"Sheba Apex",format:"json-exchange",company,period,groups:S.groups,ledgers:S.ledgers,stock:S.stock,vouchers:list}),
  "application/json");audit("Export JSON",list.length+" vouchers");save()}
 async function importJSONExchange(input){const f=input.files[0];if(!f)return;
  try{const d=JSON.parse(await f.text());if(!d.ledgers)throw new Error("not a Sheba JSON exchange file");
@@ -1961,7 +1962,7 @@ function viewGateway(){view="gateway";renderSide();
  const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
  const d=new Date(curDate()+"T00:00:00"),M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
  const last=lastEntryDate();
- stripTitle("Gateway of Sheba Accounts");
+ stripTitle("Gateway of Sheba Apex");
  $("main").innerHTML=`<div class="gwlayout">
  <div class="gwleft">
   <div class="perrow"><div><div class="lbl2">CURRENT PERIOD</div>
@@ -1973,7 +1974,7 @@ function viewGateway(){view="gateway";renderSide();
    <td style="text-align:right">${last?fmtDateShort(last):"No Vouchers Entered"}</td></tr>`
   :`<tr><td colspan="3" style="font-weight:400">No company open. Press <b>F3</b> to select a company.</td></tr>`}
   </table></div>
- <div class="gwcenter"><div class="gwpanel"><div class="gwh">Gateway of Sheba Accounts</div>
+ <div class="gwcenter"><div class="gwpanel"><div class="gwh">Gateway of Sheba Apex</div>
  <div class="gwbody">${GW_ITEMS.map((it,i)=>it.sec?`<div class="sec">${it.sec}</div>`
   :`<div class="gwitem${i===gwSel?" sel":""}" data-i="${i}" onmouseenter="gwSel=${i};renderGwSel()" onclick="gwActivate(${i})">${it.label}</div>`).join("")}
  </div></div></div></div>`}
@@ -1984,7 +1985,7 @@ function renderSide(){const a=document.querySelector(".side");if(!a)return;
  a.innerHTML=`<div class="fbtn" onclick="periodModal()"><span class="key">F2</span>: Date</div>
  <div class="fbtn" onclick="companyModal()"><span class="key">F3</span>: Company</div>`}
 const _go22=go;go=function(v,arg){_go22(v,arg);renderSide();
- if(v!=="gateway"&&v!=="voucher")stripTitle("Gateway of Sheba Accounts",companyOpen?company:"")};
+ if(v!=="gateway"&&v!=="voucher")stripTitle("Gateway of Sheba Apex",companyOpen?company:"")};
 
 /* ---- F2 Change Current Date ---- */
 function periodModal(){stripTitle("Change Current Date",company);
@@ -2338,8 +2339,8 @@ saveVoucher=function(){const extra={costCentre:vf?vf.costCentre||"":"",
 /* ---- Modal close restores strip; Data menu gets Refresh/Update ---- */
 const _closeModal22=closeModal;
 closeModal=function(){_closeModal22();
- stripTitle(view==="gateway"?"Gateway of Sheba Accounts":
-  view==="voucher"?"Accounting Voucher Creation":"Gateway of Sheba Accounts",
+ stripTitle(view==="gateway"?"Gateway of Sheba Apex":
+  view==="voucher"?"Accounting Voucher Creation":"Gateway of Sheba Apex",
   view==="gateway"?"":company)};
 const _dataMenu22=dataMenu;
 dataMenu=function(){_dataMenu22();const box=document.querySelector(".box");
