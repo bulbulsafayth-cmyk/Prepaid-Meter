@@ -1938,7 +1938,7 @@ document.addEventListener("keydown",e=>{
  if(typing||e.key.length!==1)return;
  const q=$("chartQ");if(!q)return;
  e.preventDefault();q.focus();chartFilter.q+=e.key;q.value=chartFilter.q;chartSel=0;renderChartRows()},true);
-const SEQ_ACTIONS={"DAL":()=>openLedgerSearch(),
+const SEQ_ACTIONS={"S":()=>go("stock"),"DAL":()=>openLedgerSearch(),
  "DT":()=>go("trial"),"DB":()=>go("bs"),"DP":()=>go("pl"),"DS":()=>go("stock"),
  "DD":()=>go("daybook"),"DIMI":()=>viewStockAnalysis(),"IIA":()=>go("stockalter"),
  "AGA":()=>go("groupalter"),"ALA":()=>openLedgerAlter(),"V":()=>openVoucherDirect()};
@@ -1972,7 +1972,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.7";
+const APP_VERSION="2.4.8";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
