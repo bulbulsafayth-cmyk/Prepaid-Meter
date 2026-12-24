@@ -1260,36 +1260,41 @@ function viewOutstanding(){const bills=outstandingBills();
 const SYNC_URL='https://nvnogsganemysvbqmcpo.supabase.co';
 const SYNC_KEY='sb_publishable_tyWf1VnXMzNVBs22Qgs3wg_SBy6HegJ';
 let syncRows=[],syncToken='';
-function syncKind(v){return String(v.type||v.kind||v.voucherType||v.voucher_type||'').toLowerCase().replace(/[\s_-]+/g,' ')}
-function syncPlan(x){const v=x.voucher||{},k=syncKind(v);
- const amt=+v.amount||+v.total||0;
- const bank=v.bankLedger||v.bank_ledger||v.bank||'';
- const retail=v.ledger||v.retailerLedger||((v.retailer||'')+(v.brand?' '+v.brand:''));
- const mk=(label,type,party,drL,crL,a,narr)=>({label,type,party,amount:a,drL,crL,
-  narration:narr||('Day-End Sync '+label),
-  entries:[{ledger:drL,amount:-a,bills:[]},{ledger:crL,amount:a,bills:[]}]});
- if(Array.isArray(v.entries)&&v.entries.length&&typeof v.entries[0]==='object'){
-  const es=v.entries.map(e=>({ledger:e.ledger||e.name,amount:(e.amount!=null?+e.amount:(+e.credit||0)-(+e.debit||0)),bills:[]})).filter(e=>e.ledger&&Math.abs(e.amount)>0.005);
-  const tot=es.filter(e=>e.amount<0).reduce((t,e)=>t-e.amount,0);
-  return{label:v.label||k||'Voucher',type:v.apexType||'Journal',party:retail||bank,amount:tot,
-   drL:es.filter(e=>e.amount<0).map(e=>e.ledger).join(', '),crL:es.filter(e=>e.amount>0).map(e=>e.ledger).join(', '),
-   narration:v.narration||'Day-End Sync',entries:es}}
- const dL=v.debitLedger||v.debit_ledger||v.drLedger||v.debit;
- const cL=v.creditLedger||v.credit_ledger||v.crLedger||v.credit;
- if(dL&&cL&&amt>0)return mk(v.label||k||'Voucher',v.apexType||(k==='contra'?'Contra':k.includes('deposit')||k.includes('withdraw')?'Contra':k.includes('expense')?'Payment':k.includes('collection')||k.includes('receipt')?'Receipt':'Journal'),retail||bank,dL,cL,amt,v.narration);
- if(k.includes('deposit')&&!k.includes('cheque'))return mk('Bank Deposit','Contra',bank||retail,bank||retail,v.fromLedger||v.from||'Cash',amt);
- if(k.includes('withdraw'))return mk('Bank Withdrawal','Contra',bank||retail,v.toLedger||v.to||'Cash',bank||retail,amt);
- if(k.includes('expense')||k.includes('payment'))return mk('Expense','Payment',v.expenseLedger||retail,v.expenseLedger||v.category||retail,v.paidFrom||v.paid_from||bank||'Cash',amt);
- if(k.includes('cheque')&&(k.includes('deposit')||k.includes('clear')))return mk('Cheque Deposit','Receipt',retail,bank||'Bank',retail,amt);
- if(k.includes('collection')||k.includes('recovery')||k.includes('receipt'))return mk('Due Collection','Receipt',retail,v.receivedIn||v.received_in||bank||'Cash',retail,amt);
- const sales=v.brand?('Sales '+v.brand):'Sales',entries=[];
- const dr=(l,a)=>{if(a>0.005)entries.push({ledger:l,amount:-a,bills:[]})};
- dr('Cash',+v.cash||0);dr(retail,(+v.due||0)+(+v.cheque||0));dr('Discount Allowed',+v.tpp||0);
- entries.push({ledger:sales,amount:+v.gross||0,bills:[]});
- return{label:'Sales',type:'Sales',party:retail,amount:+v.gross||0,
-  drL:entries.filter(e=>e.amount<0).map(e=>e.ledger).join(', '),crL:sales,
-  narration:'Day-End Sync '+(v.brand||'')+' ('+(v.entries||0)+' entries, cheque ৳ '+fmt(v.cheque||0)+')',entries}}
-function syncParent(l){if(l==='Cash')return'Cash-in-hand';if(/bank/i.test(l))return'Bank Accounts';
+function syncKind(v){return String(v.type||'').trim()}
+function syncPlan(x){const v=x.voucher||{},k=syncKind(v),amt=+v.amount||0;
+ const retail=v.ledger||((v.retailer||'')+(v.brand?' '+v.brand:''));
+ const parents={};
+ const plan=(label,type,party,amount,entries,narration)=>{entries=entries.filter(e=>e.ledger&&Math.abs(e.amount)>0.005);
+  return{label,type,party,amount,entries,parents,narration:narration||v.narration||('Day-End Sync '+label),
+   drL:entries.filter(e=>e.amount<0).map(e=>e.ledger).join(', ')||'—',
+   crL:entries.filter(e=>e.amount>0).map(e=>e.ledger).join(', ')||'—'}};
+ const dr=(l,a,parent)=>{if(parent)parents[l]=parent;return{ledger:l,amount:-a,bills:[]}};
+ const cr=(l,a,parent)=>{if(parent)parents[l]=parent;return{ledger:l,amount:a,bills:[]}};
+ if(k==='Sales'){const sales='Sales '+(v.brand||'').trim();
+  return plan('Sales','Sales',retail,+v.gross||amt,[
+   dr('Cash',+v.cash||0,'Cash-in-hand'),
+   dr(retail,(+v.due||0)+(+v.cheque||0),'Sundry Debtors'),
+   dr('Discount Allowed',+v.tpp||0,'Indirect Expenses'),
+   cr(sales.trim(),+v.gross||0,'Sales Accounts')],
+   (v.narration||'Day-end sales')+' ('+(v.entries||0)+' entries, cheque ৳ '+fmt(v.cheque||0)+', due ৳ '+fmt(v.due||0)+')')}
+ if(k==='Bank Deposit'){const bank=v.bank||v.debit_ledger||v.ledger;
+  return plan(k,'Contra',bank,amt,[dr(bank,amt,'Bank Accounts'),cr('Cash',amt,'Cash-in-hand')],v.narration)}
+ if(k==='Bank Withdrawal'){const bank=v.bank||v.credit_ledger||v.ledger;
+  return plan(k,'Contra',bank,amt,[dr('Cash',amt,'Cash-in-hand'),cr(bank,amt,'Bank Accounts')],v.narration)}
+ if(k==='Expense'){const ex=v.expense||v.debit_ledger||v.ledger;
+  return plan(k,'Payment',ex,amt,[dr(ex,amt,'Indirect Expenses'),cr('Cash',amt,'Cash-in-hand')],v.narration)}
+ if(k==='Due Collection'){
+  return plan(k,'Receipt',retail,amt,[
+   dr('Cash',+v.cash||0,'Cash-in-hand'),
+   dr('Bank',+v.bank||0,'Bank Accounts'),
+   cr(retail,amt,'Sundry Debtors')],
+   (v.narration||'Due collection')+' ('+(v.entries||0)+' entries'+(+v.cheque_new>0?', new cheque ৳ '+fmt(v.cheque_new)+' — no cash entry':'')+')')}
+ /* generic fallback: explicit debit/credit ledgers */
+ if(v.debit_ledger&&v.credit_ledger&&amt>0)
+  return plan(k||'Voucher','Journal',retail,amt,[dr(v.debit_ledger,amt),cr(v.credit_ledger,amt)],v.narration);
+ return plan(k||'Voucher','Journal',retail,amt,[],v.narration)}
+function syncParent(l,p){if(p&&p.parents&&p.parents[l])return p.parents[l];
+ if(l==='Cash')return'Cash-in-hand';if(/bank/i.test(l))return'Bank Accounts';
  if(l==='Discount Allowed'||/expense|transport|salary|rent|charge/i.test(l))return'Indirect Expenses';
  if(/^Sales/i.test(l))return'Sales Accounts';return'Sundry Debtors'}
 
@@ -1315,9 +1320,9 @@ async function syncFetch(){const m=$("syncMsg");m.innerHTML='<p class="muted">Fe
   m.innerHTML=syncRows.length?`<p><b>${syncRows.length} pending vouchers</b> • Total ৳ ${fmt(plans.reduce((t,p)=>t+p.amount,0))}</p>
    <p class="row"><button class="btn" onclick="syncAccept()">Accept and Post All</button></p>`
    :'<p><b>No pending vouchers.</b> Accept a date in Sheba Sales Day-End Sync first.</p>';
-  $("syncOut").innerHTML=syncRows.length?`<table><tr><th>Date</th><th>Voucher No</th><th>Type</th><th>Ledger (Dr → Cr)</th><th style="text-align:right">Amount</th><th>Status</th></tr>
+  $("syncOut").innerHTML=syncRows.length?`<table><tr><th>Date</th><th>Voucher No</th><th>Type</th><th>Ledger (Dr → Cr)</th><th>Narration</th><th style="text-align:right">Amount</th><th>Status</th></tr>
    ${syncRows.map((x,i)=>{const p=plans[i];return `<tr><td>${esc(x.voucher_date)}</td><td>${esc(x.voucher_no)}</td><td>${esc(p.label)}</td>
-   <td>${esc(p.drL)} → ${esc(p.crL)}</td><td style="text-align:right">${fmt(p.amount)}</td>
+   <td>${esc(p.drL)} → ${esc(p.crL)}</td><td>${esc(p.narration)}</td><td style="text-align:right">${fmt(p.amount)}</td>
    <td>${posted.has(x.id)?'Already posted':'Pending'}</td></tr>`}).join('')}</table>`:'';
  }catch(e){syncToken='';m.innerHTML='<p style="color:#b91c1c"><b>'+esc(e.message||e)+'</b></p>'}}
 async function syncAccept(){if(!syncRows.length)return;
@@ -1326,8 +1331,9 @@ async function syncAccept(){if(!syncRows.length)return;
  let n=0,skip=0;const ids=[];
  for(const x of syncRows){if(done.has(x.id)){skip++;ids.push(x.id);continue}
   const p=syncPlan(x);
+  if(!p.entries.length&&p.amount===0){ids.push(x.id);S.syncPosted.push(x.id);continue}
   if(!p.entries.length||Math.abs(p.entries.reduce((t,e)=>t+e.amount,0))>0.01){skip++;continue}
-  for(const e of p.entries)if(!S.ledgers[e.ledger])S.ledgers[e.ledger]={name:e.ledger,parent:syncParent(e.ledger),opening:0};
+  for(const e of p.entries)if(!S.ledgers[e.ledger])S.ledgers[e.ledger]={name:e.ledger,parent:syncParent(e.ledger,p),opening:0};
   S.vouchers.push({id:'sync-'+x.id,syncId:x.id,type:p.type,date:x.voucher_date,number:x.voucher_no,party:p.party,
    narration:p.narration,entries:p.entries,inventory:[]});
   S.syncPosted.push(x.id);ids.push(x.id);n++}
@@ -2080,7 +2086,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.5.2";
+const APP_VERSION="2.5.3";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
