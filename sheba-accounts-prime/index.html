@@ -256,23 +256,23 @@ body{font-size:13.5px;background:#fff}
 .prime-side{width:170px;background:#e5e7eb;display:flex;flex-direction:column}
 .prime-side button{text-align:left;padding:7px 10px;border:0;border-bottom:1px solid #d1d5db;background:#e5e7eb;font-size:12.5px;cursor:pointer}
 .prime-side button:hover{background:#dbeafe}.prime-bottom{display:flex;gap:18px;background:#f3f4f6;border-top:1px solid #d1d5db;padding:5px 10px;font-size:12px}
-.erp{background:#ffffe0;color:#000;font-family:Tahoma,Arial,sans-serif;border:1px solid #8a8a8a;min-height:calc(100vh - 178px);display:flex;flex-direction:column}
-.erp-strip{background:#008080;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:3px 8px;font-size:13px;font-weight:700}
+.erp{background:#fff;color:#10222e;border:1px solid #b9d2e2;min-height:calc(100vh - 178px);display:flex;flex-direction:column}
+.erp-strip{background:#8ec9ec;color:#10222e;display:flex;justify-content:space-between;align-items:center;padding:3px 8px;font-size:13px;font-weight:700}
 .erp-strip .co{letter-spacing:1px}.erp-strip .ctrl{font-weight:400;font-size:12px}
-.erp-head{display:flex;justify-content:space-between;border-bottom:1px solid #444;min-height:76px}
+.erp-head{display:flex;justify-content:space-between;border-bottom:1px solid #b9d2e2;min-height:76px}
 .erp-part{letter-spacing:4px;font-weight:700;font-size:14px;padding:20px 14px}
-.erp-box{border-left:1px solid #444;text-align:center;min-width:320px;display:flex;flex-direction:column}
+.erp-box{border-left:1px solid #b9d2e2;text-align:center;min-width:320px;display:flex;flex-direction:column}
 .erp-box .bn{font-weight:700;padding:3px 8px 0}.erp-box .bp{font-size:12.5px;padding-bottom:3px}
-.erp-box .bc{font-weight:700;border-top:1px solid #444;padding:2px}
-.erp-box .bd{display:flex;border-top:1px solid #444;font-size:12.5px}
-.erp-box .bd span{flex:1;padding:2px}.erp-box .bd span+span{border-left:1px solid #444}
+.erp-box .bc{font-weight:700;border-top:1px solid #b9d2e2;padding:2px}
+.erp-box .bd{display:flex;border-top:1px solid #b9d2e2;font-size:12.5px}
+.erp-box .bd span{flex:1;padding:2px}.erp-box .bd span+span{border-left:1px solid #b9d2e2}
 .erp-tbl{width:100%;border-collapse:collapse;font-size:13px}
 .erp-tbl td{padding:2px 8px;border:0;background:transparent!important}
 .erp-tbl td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.erp-tbl .prow{cursor:pointer}.erp-tbl .prow.psel td{background:#808080!important;color:#fff}
+.erp-tbl .prow{cursor:pointer}.erp-tbl .prow.psel td{background:#f2c14e!important;color:#10222e}
 .erp-tbl .prow:focus{outline:none}
-.erp-grand{margin-top:auto;border-top:1px solid #000;display:flex;font-weight:700;font-size:13px;padding:3px 8px}
-.erp-grand .gl{flex:1;letter-spacing:2px}.erp-grand .ga{width:180px;text-align:right;border-bottom:4px double #000;font-variant-numeric:tabular-nums}
+.erp-grand{margin-top:auto;border-top:1px solid #8ec9ec;display:flex;font-weight:700;font-size:13px;padding:3px 8px}
+.erp-grand .gl{flex:1;letter-spacing:2px}.erp-grand .ga{width:180px;text-align:right;border-bottom:4px double #2f6fb2;font-variant-numeric:tabular-nums}
 .prime-chart{display:flex;align-items:flex-end;gap:3px;height:95px;margin:10px 8px 0}
 .pbar{flex:1;background:#dc2626;min-width:6px}
 @media print{.prime-side,.prime-bottom{display:none}.erp{min-height:auto}}
@@ -1945,7 +1945,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.2";
+const APP_VERSION="2.4.3";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
