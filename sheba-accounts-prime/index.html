@@ -329,7 +329,7 @@ const GW_ITEMS=[
  {label:"<b>A</b>lter",fn:"alterMenu()"},
  {label:"C<b>H</b>art of Accounts",fn:"openLedgerSearch()",hk:"D-A-L"},
  {sec:"TRANSACTIONS"},
- {label:"<b>V</b>ouchers",fn:"voucherMenu()",hk:"V"},
+ {label:"<b>V</b>ouchers",fn:"openVoucherDirect()",hk:"V"},
  {label:"Day Boo<b>K</b>",fn:"go('daybook')",hk:"D-D"},
  {sec:"UTILITIES"},
  {label:"Ba<b>N</b>king",fn:"go('bankrec')"},
@@ -367,7 +367,7 @@ function viewGateway(){const sel=gwSelectable();if(!sel.includes(gwSel))gwSel=se
  const other=company==="Sheba Distribution"?"Lohagara Office":"Sheba Distribution";
  idbGet(other).then(st=>{const el=$("lastEntry-oth");if(!el)return;let m="";if(st)for(const v of(st.vouchers||[]))if(v.date>m)m=v.date;el.textContent=fmtDateShort(m)}).catch(()=>{})}
 function createMenu(){openModal(`<h2>Create</h2>
- ${[["Ledger","ledgerForm()"],["Group","groupForm()"],["Stock Item","stockForm()"],["Voucher (F4–F9)","voucherMenu()"]]
+ ${[["Ledger","ledgerForm()"],["Group","groupForm()"],["Stock Item","stockForm()"],["Voucher (F4–F9)","openVoucherDirect()"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function alterMenu(){openModal(`<h2>Alter</h2>
  ${[["Accounts Ledger Alter (A-L-A)","openLedgerAlter()"],["Accounts Group Alter (A-G-A)","go('groupalter')"],["Stock Item Alter (I-I-A)","go('stockalter')"],["Chart of Accounts (D-A-L)","openLedgerSearch()"]]
@@ -1899,10 +1899,10 @@ document.addEventListener("keydown",e=>{
 /* ---------- Tally-style keyboard menu navigation (D-A-L etc.) ---------- */
 function openLedgerSearch(){chartMode="search";chartFilter={q:"",group:""};go("chart");
  setTimeout(()=>{const q=$("chartQ");if(q){q.focus();q.select()}},60)}
-function voucherMenu(){openModal(`<h2>Vouchers</h2>
- ${[["F4","Contra"],["F5","Payment"],["F6","Receipt"],["F7","Journal"],["F8","Sales"],["F9","Purchase"],["Alt+F6","Credit Note"],["Alt+F5","Debit Note"]]
-  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();voucherForm('${x[1]}')"><b>${x[0]}</b>&nbsp;&nbsp;${x[1]}</button></p>`).join("")}
- <p class="muted">Or press F4–F9 directly.</p>`)}
+function openVoucherDirect(){const ok=["Contra","Payment","Receipt","Journal","Sales","Purchase","Credit Note","Debit Note"];
+ let t="Contra";try{const last=localStorage.getItem("sap-last-vch-type");if(ok.includes(last))t=last}catch(e){}
+ voucherForm(t)}
+function voucherMenu(){openVoucherDirect()}
 function openLedgerAlter(){chartMode="alter";chartFilter={q:"",group:""};go("chart");
  setTimeout(()=>{const q=$("chartQ");if(q){q.focus();q.select()}},60)}
 function chartKey(e){
@@ -1914,7 +1914,7 @@ function chartKey(e){
 const SEQ_ACTIONS={"DAL":()=>openLedgerSearch(),
  "DT":()=>go("trial"),"DB":()=>go("bs"),"DP":()=>go("pl"),"DS":()=>go("stock"),
  "DD":()=>go("daybook"),"DIMI":()=>viewStockAnalysis(),"IIA":()=>go("stockalter"),
- "AGA":()=>go("groupalter"),"ALA":()=>openLedgerAlter(),"V":()=>voucherMenu()};
+ "AGA":()=>go("groupalter"),"ALA":()=>openLedgerAlter(),"V":()=>openVoucherDirect()};
 const SEQ_HINTS={"D":"<b>Display</b> › press <b>A</b> Account Books &nbsp;•&nbsp; <b>I</b> Inventory Books &nbsp;•&nbsp; <b>T</b> Trial Balance &nbsp;•&nbsp; <b>B</b> Balance Sheet &nbsp;•&nbsp; <b>P</b> Profit &amp; Loss &nbsp;•&nbsp; <b>S</b> Stock &nbsp;•&nbsp; <b>D</b> Day Book &nbsp;•&nbsp; Esc cancel",
  "DA":"<b>Display › Account Books</b> › press <b>L</b> Ledger &nbsp;•&nbsp; Esc cancel",
  "DI":"<b>Display › Inventory Books</b> › press <b>M</b> Movement Analysis &nbsp;•&nbsp; Esc cancel",
@@ -1945,7 +1945,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.1";
+const APP_VERSION="2.4.2";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2277,6 +2277,7 @@ function vfPickRender(){const p=$("selPanel");if(!p||!vfPickState){if(p)p.classL
 const _voucherForm22=voucherForm;
 voucherForm=function(type,id){if(!companyOpen){companyModal();return}
  _voucherForm22(type,id);
+ if(!id){try{localStorage.setItem("sap-last-vch-type",vf.type)}catch(e){}}
  if(!id)vf.date=curDate();
  vf.costCentre=(id&&findVoucher(id)&&findVoucher(id).costCentre)||vf.costCentre||"";
  vf.priceLevel=(id&&findVoucher(id)&&findVoucher(id).priceLevel)||vf.priceLevel||"Retail";
