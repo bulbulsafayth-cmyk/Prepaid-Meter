@@ -48,24 +48,83 @@ tr.sel{background:#bae6fd!important;outline:2px solid #0284c7;outline-offset:-2p
 .box{background:#fff;border-radius:14px;padding:20px;width:min(680px,100%);max-height:82vh;overflow:auto}
 progress{width:100%;height:18px}.dr{color:#15803d;font-weight:700}.cr{color:#b91c1c;font-weight:700}
 @media(max-width:800px){.wrap{grid-template-columns:1fr}.side{display:none}.goto{min-width:200px}}
+
+/* v1.5 Tally Prime style interface */
+body{background:#fff}
+.top{background:#4a5a5a;color:#fff;padding:6px 14px 8px;display:block}
+.toprow{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.logo{line-height:1.05;min-width:118px}.logo .l1{font-size:21px;font-weight:800;font-style:italic;letter-spacing:.2px}
+.logo .l2{font-size:17px;font-weight:300}.logo .l2 b{font-weight:800}
+.topmenu{display:flex;gap:26px;align-items:center;flex-wrap:wrap;font-size:13.5px;margin-left:8px}
+.topmenu span{cursor:pointer;color:#e8eeee;padding:3px 2px}.topmenu span:hover{color:#fff;text-decoration:underline}
+.topmenu u{text-underline-offset:3px}.topmenu .gotoBtn{background:#cfe0ea;color:#33505e;border:0;padding:7px 26px;font-weight:600}
+.topmenu .gotoBtn:hover{background:#e2eef5}
+.findbar{display:flex;justify-content:center;margin:2px 0 4px}
+.findbar input{width:min(560px,90%);background:#d7e9f5;border:1px solid #9fb8c4;color:#24506b;padding:6px 12px;font-size:13.5px}
+.findbar input::placeholder{color:#2e6b8a}
+.gwstrip{background:#7d8b8b;color:#fff;font-size:13px;padding:3px 14px;display:flex;justify-content:space-between;align-items:center}
+.gwstrip .upd{cursor:pointer;font-weight:700}.gwstrip .upd:hover{text-decoration:underline}
+.ribbon{display:none}
+.wrap{grid-template-columns:1fr 168px;min-height:calc(100vh - 118px)}
+main{background:#fff;padding:0}
+main .page{padding:20px 26px}
+main>.muted,main>h1,main>p,main>.grid,main>.card,main>.filterbar,main>.sumgrid,main>.tblwrap,main>.warn,main>.ok{margin-left:26px;margin-right:26px}
+main>.muted:first-child{margin-top:20px}
+main>.grid,main>.card{margin-bottom:14px}
+.side{background:#d9e2e6;border-left:1px solid #b9c6cc;padding:8px 6px;font-size:13px;line-height:1.9}
+.side .fbtn{background:#eef3f5;border:1px solid #aebec4;margin:0 0 5px;padding:3px 9px;cursor:pointer}
+.side .fbtn:hover{background:#fff}.side .key{min-width:34px;color:#33505e}
+.side .sh{font-size:11px;font-weight:700;color:#4a5a5a;letter-spacing:.5px;margin:10px 4px 2px}
+.gwlayout{display:grid;grid-template-columns:minmax(360px,1fr) minmax(360px,560px);gap:20px;padding:26px 34px;align-items:start}
+.gwleft .lbl2{color:#2e6b8a;font-size:12px;letter-spacing:.4px}
+.gwleft .big{font-weight:700;font-size:15px;margin:2px 0 22px}
+.gwleft .perrow{display:flex;justify-content:space-between;gap:20px}
+.gwleft table{border:0}.gwleft th{background:#fff;color:#2e6b8a;border:0;border-top:1px solid #7fb0c9;border-bottom:1px solid #7fb0c9;font-size:12px;font-weight:500;letter-spacing:.4px;position:static;padding:5px 6px}
+.gwleft td{border:0;padding:9px 6px;font-weight:700}
+.gwleft tbody tr{background:#fff}.gwleft tbody tr:hover{background:#eaf3f8}
+.gwpanel{background:#e3f0f8;border:1px solid #b9d2e2;min-height:560px}
+.gwpanel .gwh{background:#7d8b8b;color:#fff;text-align:center;padding:6px;font-size:14px}
+.gwpanel .gwbody{padding:26px 0 30px 34%}
+.gwpanel .sec{color:#4a86ad;font-size:12.5px;letter-spacing:.6px;margin:16px 0 4px}
+.gwpanel .sec:first-child{margin-top:0}
+.gwitem{cursor:pointer;padding:2px 10px;margin-left:-10px;font-size:14.5px;max-width:300px}
+.gwitem b{font-weight:800}.gwitem:hover{background:#d3e6f2}
+.gwitem.sel{background:#e8e4da;outline:1px solid #c9c2ae}
+.gwitem .hk{float:none;margin-left:10px}
+.gwnote{padding:0 34px 22px;color:#64748b;font-size:12.5px}
+@media(max-width:900px){.gwlayout{grid-template-columns:1fr}.gwpanel .gwbody{padding-left:24px}.wrap{grid-template-columns:1fr}.side{display:none}}
+@media print{.gwstrip{display:none!important}}
 </style></head><body>
-<header class="top"><div><div class="brand">Sheba Accounts Prime <span style="font-size:11px;font-weight:600;color:#93c5fd" id="appVersion">v1.4</span></div><div class="sub" id="compSub"></div></div>
-<button class="goto" onclick="openGoTo()">&#128269; Go To — Search report, voucher, ledger… <span style="float:right" class="muted">Alt+G</span></button></header>
-<nav class="ribbon"><b>Company</b><span onclick="companyModal()">Change Company (F3)</span><span onclick="periodModal()">Period (F2)</span>
-<span onclick="go('dashboard')">Dashboard</span><span onclick="go('import')">Import Tally XML</span><span onclick="exportXML()">Export Tally XML</span>
-<span onclick="backupJSON()">Backup</span><span onclick="document.getElementById('restoreFile').click()">Restore</span><span onclick="window.print()">Print</span><span id="updateBtn" onclick="checkForUpdate()" style="font-weight:700;color:#0369a1">&#8635; Refresh / Update</span>
-<input type="file" id="restoreFile" accept=".json" hidden onchange="restoreJSON(this)"></nav>
+<header class="top">
+<div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openGoTo(this.value)}"></div>
+<div class="toprow">
+<div class="logo"><div class="l1">Sheba</div><div class="l2">Accounts <b>Prime</b> <span id="appVersion" style="font-size:11px">v1.5</span></div><div class="sub" id="compSub" style="color:#cfe0e0;font-size:11px"></div></div>
+<nav class="topmenu">
+<span onclick="companyMenu()"><u>K</u>: Company</span>
+<span onclick="dataMenu()"><u>Y</u>: Data</span>
+<span onclick="exchangeMenu()"><u>Z</u>: Exchange</span>
+<button class="gotoBtn" onclick="openGoTo()"><u>G</u>: Go To</button>
+<span onclick="go('import')"><u>O</u>: Import</span>
+<span onclick="exportMenu()"><u>E</u>: Export</span>
+<span onclick="shareMenu()"><u>M</u>: Share</span>
+<span onclick="window.print()"><u>P</u>: Print</span>
+<span onclick="helpModal()">F1: Help</span>
+</nav></div></header>
+<div class="gwstrip"><span id="gwStripTitle">Gateway of Sheba Accounts</span><span class="upd" id="updateBtn" onclick="checkForUpdate()">&#8635; Refresh / Update</span></div>
+<input type="file" id="restoreFile" accept=".json" hidden onchange="restoreJSON(this)">
 <div id="seqHint" class="noprint"></div>
 <div class="wrap"><main id="main"></main>
 <aside class="side">
-<div onclick="periodModal()"><span class="key">F2</span> Period</div>
-<div onclick="companyModal()"><span class="key">F3</span> Company</div>
+<div class="fbtn" onclick="periodModal()"><span class="key">F2</span>: Date</div>
+<div class="fbtn" onclick="companyModal()"><span class="key">F3</span>: Company</div>
+<div class="sh">VOUCHERS</div>
 <div onclick="voucherForm('Contra')"><span class="key">F4</span> Contra</div>
 <div onclick="voucherForm('Payment')"><span class="key">F5</span> Payment</div>
 <div onclick="voucherForm('Receipt')"><span class="key">F6</span> Receipt</div>
 <div onclick="voucherForm('Journal')"><span class="key">F7</span> Journal</div>
 <div onclick="voucherForm('Sales')"><span class="key">F8</span> Sales</div>
 <div onclick="voucherForm('Purchase')"><span class="key">F9</span> Purchase</div>
+<div class="sh">TALLY SHORTCUTS</div>
 <div onclick="openLedgerSearch()"><span class="key">D-A-L</span> Ledger</div>
 <div onclick="viewStockAnalysis()"><span class="key">D-I-M-I</span> Stock Item Analysis</div>
 <div onclick="go('stockalter')"><span class="key">I-I-A</span> Stock Item Alter</div>
@@ -96,19 +155,110 @@ let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>idbSet(c
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
  $("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway")}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
-function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,audit:viewAudit,utilities:viewUtilities,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter}[v]||viewGateway)(arg);window.scrollTo(0,0)}
+function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,audit:viewAudit,utilities:viewUtilities,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
 function head(t,sub){return `<div class="muted">Gateway of Sheba Accounts</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
-function viewGateway(){$("main").innerHTML=head(company,period.from+" to "+period.to)+`
-<div class="grid">
-<div class="card menu"><b>MASTERS</b><div onclick="ledgerForm()">Create Ledger</div><div onclick="openLedgerSearch()"><u>A</u>lter / Chart of Accounts — <u>L</u>edger<span class="hk">D-A-L</span></div><div onclick="openLedgerAlter()">Accounts Ledger <u>A</u>lter<span class="hk">A-L-A</span></div><div onclick="go('groupalter')">Accounts <u>G</u>roup Alter<span class="hk">A-G-A</span></div><div onclick="go('stockalter')">Stock <u>I</u>tem Alter<span class="hk">I-I-A</span></div><div onclick="go('stock')">Stock Items</div></div>
-<div class="card menu"><b>TRANSACTIONS</b><div onclick="voucherMenu()"><u>V</u>ouchers (F4–F9)<span class="hk">V</span></div><div onclick="go('daybook')"><u>D</u>ay Book<span class="hk">D-D</span></div><div onclick="go('bankrec')">Banking / Reconciliation</div></div>
-<div class="card menu"><b>UTILITIES</b><div onclick="go('import')">Import Tally XML</div><div onclick="exportXML()">Export Tally XML</div><div onclick="go('utilities')">Backup / Restore / Demo Data</div><div onclick="go('audit')">Audit Log</div></div>
-<div class="card menu"><b>REPORTS</b><div onclick="go('bs')"><u>B</u>alance Sheet<span class="hk">D-B</span></div><div onclick="go('pl')"><u>P</u>rofit &amp; Loss<span class="hk">D-P</span></div><div onclick="go('trial')"><u>T</u>rial Balance<span class="hk">D-T</span></div><div onclick="go('stock')"><u>S</u>tock Summary<span class="hk">D-S</span></div><div onclick="viewStockAnalysis()">Stock Item Analysis<span class="hk">D-I-M-I</span></div><div onclick="go('outstanding')">Outstanding / Due</div><div onclick="go('dashboard')">Smart Dashboard</div></div>
-</div>
-<div class="card mt noprint"><b style="color:#0369a1">Keyboard (Tally style):</b> <span class="muted">Press <b>D</b> then <b>A</b> then <b>L</b> for Ledger &nbsp;•&nbsp; D-T Trial Balance &nbsp;•&nbsp; D-B Balance Sheet &nbsp;•&nbsp; D-P Profit &amp; Loss &nbsp;•&nbsp; D-S Stock &nbsp;•&nbsp; D-D Day Book &nbsp;•&nbsp; D-I-M-I Stock Item Analysis &nbsp;•&nbsp; I-I-A Stock Item Alter &nbsp;•&nbsp; A-G-A Group Alter &nbsp;•&nbsp; A-L-A Ledger Alter &nbsp;•&nbsp; V Vouchers &nbsp;•&nbsp; Esc cancel</span></div>
-<div class="card mt"><h2>Company Data</h2><p class="muted">${Object.keys(S.ledgers).length.toLocaleString()} ledgers • ${S.vouchers.length.toLocaleString()} vouchers • ${Object.keys(S.stock).length.toLocaleString()} stock items${S.demo?' • <span class="badge">DEMO DATA</span>':""}</p>
-${S.vouchers.length===0?`<div class="warn">No data yet. Import your Tally Masters + Vouchers XML, or load demo data to try the software first.</div>
-<p class="row mt"><button class="btn" onclick="go('import')">Import Tally XML</button><button class="btn2" onclick="loadDemo()">Load Demo Data</button></p>`:""}</div>`}
+function fmtDateShort(iso){if(!iso)return"—";const d=new Date(iso+"T00:00:00");const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return d.getDate()+"-"+M[d.getMonth()]+"-"+String(d.getFullYear()).slice(2)}
+function lastEntryDate(){let m="";for(const v of S.vouchers)if(v.date>m)m=v.date;return m}
+const GW_ITEMS=[
+ {sec:"MASTERS"},
+ {label:"<b>C</b>reate",fn:"createMenu()"},
+ {label:"<b>A</b>lter",fn:"alterMenu()"},
+ {label:"C<b>H</b>art of Accounts",fn:"openLedgerSearch()",hk:"D-A-L"},
+ {sec:"TRANSACTIONS"},
+ {label:"<b>V</b>ouchers",fn:"voucherMenu()",hk:"V"},
+ {label:"Day Boo<b>K</b>",fn:"go('daybook')",hk:"D-D"},
+ {sec:"UTILITIES"},
+ {label:"Ba<b>N</b>king",fn:"go('bankrec')"},
+ {sec:"REPORTS"},
+ {label:"<b>B</b>alance Sheet",fn:"go('bs')",hk:"D-B"},
+ {label:"<b>P</b>rofit &amp; Loss A/c",fn:"go('pl')",hk:"D-P"},
+ {label:"<b>S</b>tock Summary",fn:"go('stock')",hk:"D-S"},
+ {label:"<b>R</b>atio Analysis",fn:"go('ratio')"},
+ {label:"<b>D</b>isplay More Reports",fn:"moreReports()"},
+ {label:"Dashb<b>O</b>ard",fn:"go('dashboard')"},
+ {label:"<b>Q</b>uit",fn:"quitApp()"}];
+let gwSel=0;
+function gwSelectable(){return GW_ITEMS.map((x,i)=>x.sec?-1:i).filter(i=>i>=0)}
+function renderGwSel(){document.querySelectorAll(".gwitem").forEach(el=>{el.classList.toggle("sel",+el.dataset.i===gwSel)})}
+function gwActivate(i){const it=GW_ITEMS[i];if(it&&it.fn)eval(it.fn)}
+function viewGateway(){const sel=gwSelectable();if(!sel.includes(gwSel))gwSel=sel[0];
+ const now=new Date(),days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+ $("main").innerHTML=`<div class="gwlayout">
+ <div class="gwleft">
+  <div class="perrow"><div><div class="lbl2">CURRENT PERIOD</div><div class="big">${fmtDateShort(period.from)} to ${fmtDateShort(period.to)}</div></div>
+  <div style="text-align:right"><div class="lbl2">CURRENT DATE</div><div class="big">${days[now.getDay()]}, ${fmtDateShort(today())}</div></div></div>
+  <table><tr><th>NAME OF COMPANY</th><th style="text-align:right">DATE OF LAST ENTRY</th></tr>
+  ${["Sheba Distribution","Lohagara Office"].map(c=>`<tr class="click" onclick="switchCompany('${c}')"><td>${c}${c===company?' <span class="badge">OPEN</span>':""}</td><td style="text-align:right" id="lastEntry-${c===company?"cur":"oth"}">${c===company?fmtDateShort(lastEntryDate()):"…"}</td></tr>`).join("")}
+  </table>
+  <p class="muted" style="margin-top:18px">${Object.keys(S.ledgers).length.toLocaleString()} ledgers • ${S.vouchers.length.toLocaleString()} vouchers • ${Object.keys(S.stock).length.toLocaleString()} stock items${S.demo?' • <span class="badge">DEMO DATA</span>':""}</p>
+  ${S.vouchers.length===0?`<div class="warn">No data yet. Import your Tally Masters + Vouchers XML, or load demo data to try the software first.</div>
+  <p class="row mt"><button class="btn" onclick="go('import')">Import Tally XML</button><button class="btn2" onclick="loadDemo()">Load Demo Data</button></p>`:""}
+  <p class="muted noprint" style="margin-top:14px">Keyboard: <b>D-A-L</b> Ledger • <b>D-I-M-I</b> Stock Item Analysis • <b>I-I-A</b> Stock Item Alter • <b>A-G-A</b> Group Alter • <b>A-L-A</b> Ledger Alter • <b>↑↓ + Enter</b> menu • <b>Alt+F</b> Find • <b>Alt+G</b> Go To</p>
+ </div>
+ <div class="gwpanel"><div class="gwh">Gateway of Sheba Accounts</div><div class="gwbody">
+ ${GW_ITEMS.map((it,i)=>it.sec?`<div class="sec">${it.sec}</div>`:`<div class="gwitem${i===gwSel?" sel":""}" data-i="${i}" onmouseenter="gwSel=${i};renderGwSel()" onclick="gwActivate(${i})">${it.label}${it.hk?`<span class="hk">${it.hk}</span>`:""}</div>`).join("")}
+ </div></div></div>`;
+ const other=company==="Sheba Distribution"?"Lohagara Office":"Sheba Distribution";
+ idbGet(other).then(st=>{const el=$("lastEntry-oth");if(!el)return;let m="";if(st)for(const v of(st.vouchers||[]))if(v.date>m)m=v.date;el.textContent=fmtDateShort(m)}).catch(()=>{})}
+function createMenu(){openModal(`<h2>Create</h2>
+ ${[["Ledger","ledgerForm()"],["Group","groupForm()"],["Stock Item","stockForm()"],["Voucher (F4–F9)","voucherMenu()"]]
+ .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
+function alterMenu(){openModal(`<h2>Alter</h2>
+ ${[["Accounts Ledger Alter (A-L-A)","openLedgerAlter()"],["Accounts Group Alter (A-G-A)","go('groupalter')"],["Stock Item Alter (I-I-A)","go('stockalter')"],["Chart of Accounts (D-A-L)","openLedgerSearch()"]]
+ .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
+function moreReports(){openModal(`<h2>Display More Reports</h2>
+ ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Outstanding / Due","go('outstanding')"],["Bank Reconciliation","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["Smart Dashboard","go('dashboard')"],["Audit Log","go('audit')"]]
+ .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
+function quitApp(){if(confirm("Quit Sheba Accounts Prime? Your data is saved on this PC.")){try{window.close()}catch(e){}toast("You can close this window now. Data is saved.")}}
+function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
+ let ca=0,cl=0,debt=0,equity=0,sales=0,grossExp=0,netExp=0,recv=0,pay=0;
+ for(const n in bal){const l=S.ledgers[n];if(!l)continue;const chain=groupChain(l.parent),cls=classify(l),b=bal[n];
+  if(chain.includes("Current Assets"))ca+=-b; if(chain.includes("Current Liabilities"))cl+=b;
+  if(chain.includes("Loans (Liability)"))debt+=b; if(chain.includes("Capital Account"))equity+=b;
+  if(chain.includes("Sundry Debtors"))recv+=-b; if(chain.includes("Sundry Creditors"))pay+=b}
+ for(const n in mv){const l=S.ledgers[n];if(!l)continue;const chain=groupChain(l.parent);
+  if(chain.includes("Sales Accounts"))sales+=mv[n];
+  if(chain.includes("Purchase Accounts")||chain.includes("Direct Expenses"))grossExp+=-mv[n];
+  if(classify(l)==="expense")netExp+=-mv[n]}
+ const profit=netProfit(period.from,period.to),gross=sales-grossExp;
+ const days=Math.max(1,(new Date(period.to)-new Date(period.from))/864e5+1);
+ const r=(a,b)=>b? (a/b).toFixed(2)+" : 1":"—", pc=(a,b)=>b?(a/b*100).toFixed(2)+"%":"—";
+ const rows=[["Current Ratio (Current Assets / Current Liabilities)",r(ca,cl),fmt(ca)+" / "+fmt(cl)],
+ ["Debt-Equity Ratio (Loans / Capital)",r(debt,equity),fmt(debt)+" / "+fmt(equity)],
+ ["Gross Profit % (of Sales)",pc(gross,sales),fmt(gross)+" / "+fmt(sales)],
+ ["Net Profit % (of Sales)",pc(profit,sales),fmt(profit)+" / "+fmt(sales)],
+ ["Receivable Days",sales?(recv/sales*days).toFixed(0)+" days":"—","Receivable "+fmt(recv)],
+ ["Payable Days",grossExp?(pay/grossExp*days).toFixed(0)+" days":"—","Payable "+fmt(pay)],
+ ["Working Capital (CA − CL)","৳ "+fmt(ca-cl),fmt(ca)+" − "+fmt(cl)]];
+ $("main").innerHTML=head("Ratio Analysis",period.from+" to "+period.to)+
+ `<div class="card"><div class="tblwrap"><table><tr><th>Ratio</th><th class="r">Value</th><th class="r">Based On</th></tr>
+ ${rows.map(x=>`<tr><td>${x[0]}</td><td class="r"><b>${x[1]}</b></td><td class="r">${x[2]}</td></tr>`).join("")}</tbody></table></div>
+ <p class="muted mt">Calculated from imported ledger balances for the current period (F2 to change).</p></div>`}
+function companyMenu(){openModal(`<h2>Company (K)</h2>
+ ${[["Change Company (F3)","companyModal()"],["Period / Date (F2)","periodModal()"],["Company Data & Backup","go('utilities')"]]
+ .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}
+ <p class="muted">Open company: <b>${esc(company)}</b> • Each company has completely separate data.</p>`)}
+function dataMenu(){openModal(`<h2>Data (Y)</h2>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Backup Company Data</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();document.getElementById('restoreFile').click()">Restore Backup</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('utilities')">Demo Data / Clear Data</button></p>`)}
+function exchangeMenu(){openModal(`<h2>Exchange (Z)</h2>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('import')">Import Tally XML</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportXML()">Export Tally XML</button></p>`)}
+function exportMenu(){exchangeMenu()}
+function shareMenu(){openModal(`<h2>Share (M)</h2>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();window.print()">Print / Save as PDF</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportXML()">Export Tally XML (share file)</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Download Backup (share file)</button></p>`)}
+function helpModal(){openModal(`<h2>Help — Shortcuts (F1)</h2>
+ <table><tr><th>Key</th><th>Action</th></tr>
+ ${[["F2","Period / Date"],["F3","Company"],["F4–F9","Contra / Payment / Receipt / Journal / Sales / Purchase"],
+ ["D-A-L","Ledger (Chart of Accounts)"],["D-I-M-I","Stock Item Analysis"],["I-I-A","Stock Item Alter"],
+ ["A-G-A","Accounts Group Alter"],["A-L-A","Accounts Ledger Alter"],["D-T / D-B / D-P / D-S / D-D","Trial Balance / Balance Sheet / Profit & Loss / Stock / Day Book"],
+ ["Alt+F","Find in masters and transactions"],["Alt+G","Go To"],["Alt+K/Y/Z/O/E/M/P","Company / Data / Exchange / Import / Export / Share / Print"],
+ ["↑ ↓ + Enter","Gateway menu navigation"],["Esc","Back / Gateway"]]
+ .map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join("")}</table>
+ <p class="muted mt">Sheba Accounts Prime <span id="helpVer"></span> — data stays on this PC, works offline, updates by Refresh.</p>`)}
 /* ---------- accounting engine: Tally sign, negative = Debit, positive = Credit ---------- */
 function groupChain(parent){const seen=[];let g=parent;while(g&&g!=="Primary"&&!seen.includes(g)){seen.push(g);g=S.groups[g]}return seen}
 function classify(ledger){const chain=groupChain(ledger.parent||"");
@@ -791,13 +941,13 @@ function periodModal(){openModal(`<h2>Period (F2)</h2>
 function setPeriod(){period={from:$("pFrom").value,to:$("pTo").value};
  localStorage.setItem("sap-period",JSON.stringify(period));
  $("compSub").textContent=company+"  •  "+period.from+" to "+period.to;closeModal();go(view)}
-function openGoTo(){openModal(`<h2>Go To</h2><input id="gotoQ" class="inp" placeholder="Search ledger, report, voucher party…" oninput="goToResults(this.value)">
- <div id="gotoR" class="mt"></div>`);setTimeout(()=>$("gotoQ").focus(),50);goToResults("")}
+function openGoTo(q){openModal(`<h2>Go To</h2><input id="gotoQ" class="inp" placeholder="Search ledger, report, voucher party…" value="${esc(q||"")}" oninput="goToResults(this.value)">
+ <div id="gotoR" class="mt"></div>`);setTimeout(()=>{const el=$("gotoQ");el.focus();el.select()},50);goToResults(q||"")}
 function goToResults(q){q=(q||"").toLowerCase();
  const reports=[["Dashboard","dashboard"],["Day Book","daybook"],["Trial Balance","trial"],["Profit & Loss","pl"],
   ["Balance Sheet","bs"],["Stock Summary","stock"],["Outstanding / Due","outstanding"],["Bank Reconciliation","bankrec"],
   ["Chart of Accounts","chart"],["Stock Item Analysis","stockanalysis"],["Stock Item Alter","stockalter"],
-  ["Accounts Group Alter","groupalter"],["Import Tally XML","import"],["Audit Log","audit"]]
+  ["Accounts Group Alter","groupalter"],["Ratio Analysis","ratio"],["Import Tally XML","import"],["Audit Log","audit"]]
   .filter(r=>r[0].toLowerCase().includes(q));
  const ledgers=Object.keys(S.ledgers).filter(n=>n.toLowerCase().includes(q)).slice(0,12);
  const vouchers=q?S.vouchers.filter(v=>(v.party+" "+v.type+" "+v.number).toLowerCase().includes(q)).slice(0,8):[];
@@ -806,9 +956,17 @@ function goToResults(q){q=(q||"").toLowerCase();
   ledgers.map(n=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();ledgerStatement('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}</button></p>`).join("")+
   vouchers.map(v=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewVoucher('${v.id}')">${v.date} ${esc(v.type)} ${esc(v.number||"")} — ${esc(v.party||"")}</button></p>`).join("")}
 document.addEventListener("keydown",e=>{
+ if(e.altKey&&/^[fFgGkKyYzZoOeEmMpP]$/.test(e.key)){e.preventDefault();const k=e.key.toLowerCase();
+  ({f:()=>{const b=$("findBox");if(b){b.focus();b.select()}},g:()=>openGoTo(),k:companyMenu,y:dataMenu,z:exchangeMenu,
+   o:()=>go("import"),e:exportMenu,m:shareMenu,p:()=>window.print()}[k])();return}
+ if(e.key==="F1"){e.preventDefault();helpModal();return}
+ if(view==="gateway"&&!$("modal").innerHTML&&!keySeq){
+  const t=e.target,typing=t&&t.closest&&t.closest("input,textarea,select,[contenteditable]");
+  if(!typing&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();const sel=gwSelectable();
+   let i=sel.indexOf(gwSel);i=(i+(e.key==="ArrowDown"?1:-1)+sel.length)%sel.length;gwSel=sel[i];renderGwSel();return}
+  if(!typing&&e.key==="Enter"){e.preventDefault();gwActivate(gwSel);return}}
  if(e.key==="Escape"&&keySeq){e.preventDefault();setSeq("");return}
- if(handleSeqKey(e))return;
- if(e.altKey&&(e.key==="g"||e.key==="G")){e.preventDefault();openGoTo();return}
+ if(handleSeqKey(e))return
  const map={F2:()=>periodModal(),F3:()=>companyModal(),F4:()=>voucherForm("Contra"),F5:()=>voucherForm("Payment"),
   F6:()=>voucherForm("Receipt"),F7:()=>voucherForm("Journal"),F8:()=>voucherForm("Sales"),F9:()=>voucherForm("Purchase")};
  if(map[e.key]){e.preventDefault();map[e.key]()}
@@ -862,7 +1020,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="1.4.0";
+const APP_VERSION="1.5.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
