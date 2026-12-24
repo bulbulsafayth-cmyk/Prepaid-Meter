@@ -1249,7 +1249,7 @@ function voucherKey(v){const dr=v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-
  return[v.date,v.type,v.number,v.party,Math.round(dr*100)].join("|")}
 async function startImport(){const files=[...$("impFiles").files];
  if(!files.length)return alert("Select XML file(s) first.");
- const total={ledgers:0,groups:0,stock:0,vouchers:0,duplicates:0,skipped:0,errors:0};
+ const total={ledgers:0,groups:0,stock:0,vouchers:0,duplicates:0,skipped:0,errors:0,backfilled:0};
  const existing=new Map(S.vouchers.map(v=>[voucherKey(v),v]));
  for(const f of files){
   $("impProg").innerHTML=`<p>Reading <b>${esc(f.name)}</b> (${(f.size/1048576).toFixed(1)} MB)…</p><progress id="impBar" max="100" value="0"></progress>`;
@@ -1265,7 +1265,7 @@ async function startImport(){const files=[...$("impFiles").files];
  $("impResult").innerHTML=`<div class="ok mt"><h2>Import Complete</h2>
  <p>${total.ledgers.toLocaleString()} ledgers • ${total.groups.toLocaleString()} groups • ${total.stock.toLocaleString()} stock items •
  ${total.vouchers.toLocaleString()} vouchers imported • ${total.duplicates.toLocaleString()} duplicates skipped •
- ${total.skipped.toLocaleString()} cancelled skipped • ${total.errors} errors</p>
+ ${total.skipped.toLocaleString()} cancelled skipped • ${total.errors} errors${total.backfilled?` • ${total.backfilled} missing entries backfilled`:""}</p>
  <p class="row"><button class="btn" onclick="go('trial')">Check Trial Balance</button>
  <button class="btn2" onclick="go('dashboard')">Open Dashboard</button></p></div>`}
 function importChunk(c,total,existing){
@@ -1279,7 +1279,19 @@ function importChunk(c,total,existing){
     due:(()=>{const bd=tag(x,"BILLDATE");return bd.length===8?bd.slice(0,4)+"-"+bd.slice(4,6)+"-"+bd.slice(6,8):""})()}));
    entries.push({ledger,amount:num(tag(b,"AMOUNT")),bills});
    if(!S.ledgers[ledger])S.ledgers[ledger]={name:ledger,parent:"Suspense A/c",opening:0}}
-  let inventory=blocks(c,"INVENTORYENTRIES.LIST").map(b=>({item:tag(b,"STOCKITEMNAME"),
+  /* Invoice-mode vouchers keep the sales/purchase ledger inside
+    ALLINVENTORYENTRIES > ACCOUNTINGALLOCATIONS (e.g. Sales Accessories).
+    Add those not already present as ledger entries (multiset, no double count). */
+ {const seen={};for(const e of entries){const kk=e.ledger+"|"+Math.round(e.amount*100);seen[kk]=(seen[kk]||0)+1}
+  for(const b of blocks(c,"ACCOUNTINGALLOCATIONS.LIST")){
+   const ledger=tag(b,"LEDGERNAME");if(!ledger)continue;
+   const amount=num(tag(b,"AMOUNT"));const kk=ledger+"|"+Math.round(amount*100);
+   if(seen[kk]>0){seen[kk]--;continue}
+   entries.push({ledger,amount,bills:[]});
+   if(!S.ledgers[ledger])S.ledgers[ledger]={name:ledger,parent:"Suspense A/c",opening:0}}}
+ const invMap=b=>({item:tag(b,"STOCKITEMNAME"),qty:num(tag(b,"ACTUALQTY")||tag(b,"BILLEDQTY")),rate:num(tag(b,"RATE")),amount:num(tag(b,"AMOUNT"))});
+ const allInv=blocks(c,"ALLINVENTORYENTRIES.LIST").map(invMap).filter(i=>i.item);
+ let inventory=allInv.length?allInv:blocks(c,"INVENTORYENTRIES.LIST").map(b=>({item:tag(b,"STOCKITEMNAME"),
    qty:num(tag(b,"ACTUALQTY")||tag(b,"BILLEDQTY")),rate:num(tag(b,"RATE")),amount:num(tag(b,"AMOUNT"))})).filter(i=>i.item);
   if(!inventory.length){ /* Tally Day Book export keeps stock inside ledger entries */
    for(const b of[...blocks(c,"ALLLEDGERENTRIES.LIST"),...blocks(c,"LEDGERENTRIES.LIST")])
@@ -1296,6 +1308,10 @@ function importChunk(c,total,existing){
   if(existing.has(k)){total.duplicates++;
    const prev=existing.get(k);
    if(prev&&!(prev.inventory||[]).length&&inventory.length)prev.inventory=inventory; /* backfill stock on re-import */
+   if(prev){const seen={};for(const e of prev.entries){const kk=e.ledger+"|"+Math.round(e.amount*100);seen[kk]=(seen[kk]||0)+1}
+    for(const e of entries){const kk=e.ledger+"|"+Math.round(e.amount*100);
+     if(seen[kk]>0){seen[kk]--;continue}
+     prev.entries.push(e);total.backfilled++}} /* backfill missing ledger entries on re-import */
    return}
   existing.set(k,v);S.vouchers.push(v);total.vouchers++;return}
  const master=(tagName,fn)=>{const m=c.match(new RegExp("<"+tagName+"[\\s>]"));if(m)fn()};
@@ -1910,7 +1926,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.2.2";
+const APP_VERSION="2.2.3";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
