@@ -512,7 +512,9 @@ function viewVoucher(id){const v=findVoucher(id);if(!v)return;
  <button class="btn-danger" onclick="deleteVoucher('${v.id}')">Delete</button>
  <button class="btn2" onclick="go('daybook')">Back to Day Book</button></p></div>`}
 function deleteVoucher(id){if(!canDo("delete"))return alert("Your role does not allow deleting vouchers.");const v=findVoucher(id);if(!confirm("Delete this "+v.type+" voucher? This cannot be undone."))return;
- S.vouchers=S.vouchers.filter(x=>x.id!==id);audit("Delete Voucher",v.type+" "+(v.number||"")+" "+v.date);save();go("daybook")}
+ S.vouchers=S.vouchers.filter(x=>x.id!==id);
+ if(v.syncId){S.syncPosted=(S.syncPosted||[]).filter(x=>x!==v.syncId);syncRemoteReset([v.syncId])}
+ audit("Delete Voucher",v.type+" "+(v.number||"")+" "+v.date+(v.syncId?" (synced, can re-fetch)":""));save();go("daybook")}
 /* ---------- voucher entry: TallyPrime-style (v2.1) ---------- */
 let vf=null,vfPickState=null;
 const VCH_TYPES=["Contra","Payment","Receipt","Journal","Sales","Purchase","Credit Note","Debit Note"];
@@ -1264,6 +1266,8 @@ function viewDaySync(){$("main").innerHTML=head("Day-End Sync","Sheba Sales acce
  <button class="btn" onclick="syncFetch()">Fetch Pending Vouchers</button>
  <button class="btn2" onclick="go('gateway')">Back</button></p>
  <p class="muted">Password is not saved. Accept posts into <b>${esc(company)}</b> only. Duplicate sync vouchers are blocked.</p>
+ <p class="row"><button class="btn2" style="color:#b91c1c;border-color:#b91c1c" onclick="syncReset()">Delete Synced Vouchers and Re-sync</button>
+ <span class="muted">${S.vouchers.filter(v=>v.syncId).length} synced voucher(s) in ${esc(company)} — for test: delete them here, then Fetch brings the same vouchers again. Other vouchers are not touched.</span></p>
  <div id="syncMsg"></div><div id="syncOut"></div></div>`}
 async function syncFetch(){const m=$("syncMsg");m.innerHTML='<p class="muted">Fetching…</p>';
  try{const em=$("syncEmail").value.trim(),pw=$("syncPass").value;
@@ -1305,6 +1309,24 @@ async function syncAccept(){if(!syncRows.length)return;
  }catch(e){mark='Posted here; marking back failed (local duplicate block active).'}
  syncRows=[];$("syncOut").innerHTML='';$("syncMsg").innerHTML='<p><b>Posted '+n+' vouchers</b> into '+esc(company)+
   (skip?', '+skip+' duplicates skipped':'')+'. '+esc(mark)+'</p>';toast('Day-End Sync posted')}
+
+async function syncRemoteReset(ids){if(!syncToken||!ids.length)return 'Local reset done. Login and Fetch to bring vouchers again.';
+ try{const r=await fetch(SYNC_URL+'/rest/v1/apex_sync_vouchers?id=in.('+ids.join(',')+')',
+  {method:'PATCH',headers:{apikey:SYNC_KEY,Authorization:'Bearer '+syncToken,'Content-Type':'application/json',Prefer:'return=minimal'},
+   body:JSON.stringify({status:'accepted',updated_at:new Date().toISOString()})});
+  return r.ok?'Reset in Sheba Sales too — Fetch will bring the same vouchers again.':'Local reset done; resetting in Sheba Sales failed (permission). Fetch may not bring them back until status is accepted there.';
+ }catch(e){return 'Local reset done; resetting in Sheba Sales failed (network).'}}
+async function syncReset(){const synced=S.vouchers.filter(v=>v.syncId);
+ const ids=[...new Set([...synced.map(v=>v.syncId),...(S.syncPosted||[])])];
+ if(!ids.length)return alert('No synced vouchers in '+company+' to delete.');
+ if(!confirm('Delete '+synced.length+' synced voucher(s) from '+company+' and allow re-sync?\n\nOnly Day-End Sync vouchers will be deleted. Imported/manual vouchers stay.'))return;
+ S.vouchers=S.vouchers.filter(v=>!v.syncId);S.syncPosted=[];syncRows=[];
+ audit('Day-End Sync Reset',synced.length+' synced vouchers deleted for re-sync');await saveNow();
+ const msg=await syncRemoteReset(ids);
+ $("syncOut").innerHTML='';$("syncMsg").innerHTML='<p><b>Deleted '+synced.length+' synced voucher(s).</b> '+esc(msg)+'</p>';
+ toast('Synced vouchers deleted');
+ if(syncToken)syncFetch();else viewDaySyncMsg(msg,synced.length)}
+function viewDaySyncMsg(msg,n){viewDaySync();$("syncMsg").innerHTML='<p><b>Deleted '+n+' synced voucher(s).</b> '+esc(msg)+'</p>'}
 
 function viewImport(){$("main").innerHTML=head("Import Tally XML","Masters and Vouchers files for "+company+" — select one or many .xml files")+
  `<div class="card"><p class="muted">In Tally: Display → List of Accounts → E: Export (XML) for Masters.
@@ -2028,7 +2050,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.5.0";
+const APP_VERSION="2.5.1";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
