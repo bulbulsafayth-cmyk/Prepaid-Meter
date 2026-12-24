@@ -276,6 +276,12 @@ body{font-size:13.5px;background:#fff}
 .prime-chart{display:flex;align-items:flex-end;gap:3px;height:95px;margin:10px 8px 0}
 .pbar{flex:1;background:#dc2626;min-width:6px}
 @media print{.prime-side,.prime-bottom{display:none}.erp{min-height:auto}}
+.quit-overlay{position:fixed;inset:0;background:rgba(120,130,135,.72);z-index:80;display:flex;align-items:center;justify-content:center}
+.quit-box{background:#fff;width:min(340px,90vw);height:min(340px,70vh);border:1px solid #8a8a8a;display:flex;flex-direction:column;align-items:center}
+.quit-q{margin:auto;font-size:14px}
+.quit-yn{padding-bottom:10px;font-size:13.5px}
+.quit-yn a{color:#2f6fb2;font-weight:700;cursor:pointer;text-decoration:none}
+.quit-yn a:hover{text-decoration:underline}
 </style></head><body>
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
@@ -1852,6 +1858,20 @@ function viewReportHub(kind){const bal=ledgerBalances("0000-01-01",period.to),mv
 /* ---------- modals, Go To, keyboard ---------- */
 function openModal(html){$("modal").innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="box">${html}</div></div>`}
 function closeModal(){$("modal").innerHTML=""}
+let _quitOpen=false;
+function quitDialog(){if(_quitOpen)return;_quitOpen=true;
+ $("modal").innerHTML=`<div class="quit-overlay"><div class="quit-box"><div class="quit-q">Quit ?</div><div class="quit-yn"><a onclick="quitYes()">Yes</a> or <a onclick="quitNo()">No</a></div></div></div>`}
+function quitNo(){_quitOpen=false;closeModal()}
+function quitYes(){_quitOpen=false;closeModal();
+ if(window.shebaUpdater&&window.shebaUpdater.close){window.shebaUpdater.close();return}
+ window.close();
+ setTimeout(()=>toast("Please close this tab / window to quit Sheba Apex"),400)}
+document.addEventListener("keydown",e=>{
+ if(!_quitOpen)return;
+ if(e.key==="Enter"||/^[yY]$/.test(e.key)){e.preventDefault();e.stopImmediatePropagation();quitYes()}
+ else if(e.key==="Escape"||/^[nN]$/.test(e.key)){e.preventDefault();e.stopImmediatePropagation();quitNo()}
+},true);
+
 function companyModal(){openModal(`<h2>Select Company (F3)</h2>
  ${["Sheba Distribution","Lohagara Office"].map(c=>`<p><button class="${c===company?"btn":"btn2"}" style="width:100%" onclick="switchCompany('${c}')">${c}${c===company?" ✓":""}</button></p>`).join("")}
  <p class="muted">Each company has completely separate data.</p>`)}
@@ -1895,7 +1915,7 @@ document.addEventListener("keydown",e=>{
  const map={F2:()=>periodModal(),F3:()=>companyModal(),F4:()=>voucherForm("Contra"),F5:()=>voucherForm("Payment"),
   F6:()=>voucherForm("Receipt"),F7:()=>voucherForm("Journal"),F8:()=>voucherForm("Sales"),F9:()=>voucherForm("Purchase")};
  if(map[e.key]){e.preventDefault();map[e.key]()}
- if(e.key==="Escape"){if($("modal").innerHTML)closeModal();else go("gateway")}});
+ if(e.key==="Escape"){if($("modal").innerHTML)closeModal();else if(view==="gateway")quitDialog();else go("gateway")}});
 /* ---------- Tally-style keyboard menu navigation (D-A-L etc.) ---------- */
 function openLedgerSearch(){chartMode="search";chartFilter={q:"",group:""};go("chart");
  setTimeout(()=>{const q=$("chartQ");if(q){q.focus();q.select()}},60)}
@@ -1945,7 +1965,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.3";
+const APP_VERSION="2.4.4";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
