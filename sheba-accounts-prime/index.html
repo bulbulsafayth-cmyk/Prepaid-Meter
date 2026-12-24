@@ -107,11 +107,39 @@ main>.grid,main>.card{margin-bottom:14px}
 .invoice table th{background:#eaf2fa;color:#0b3d66}
 .chip{display:inline-block;background:#e0f2fe;color:#075985;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin:2px}
 @media print{.invoice{border:0}}
+
+/* v2.1 Prime voucher entry */
+.vch-wrap{display:grid;grid-template-columns:1fr 205px;min-height:calc(100vh - 118px)}
+.vch-main{background:#f7fafc}
+.vch-head{background:#4a5a5a;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 18px;flex-wrap:wrap}
+.vch-title{font-size:22px;font-weight:800}
+.vch-no{display:flex;gap:14px;align-items:center;font-size:13px}
+.vch-body{padding:18px 22px}
+.vch-row{display:flex;gap:12px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.vch-lbl{width:170px;font-weight:700;color:#33505e}
+.vch-fld{width:min(430px,90%)}
+.vch-tbl{margin-top:14px}
+.vch-tbl th{background:#d7e9f5;color:#24506b;border-color:#b9d2e2}
+.r-inp{text-align:right;font-variant-numeric:tabular-nums}
+.vch-total{display:flex;justify-content:space-between;background:#e3f0f8;border:1px solid #b9d2e2;padding:12px 16px;margin-top:14px;font-size:17px}
+.vch-accept{display:flex;gap:12px;align-items:center;justify-content:center;background:#eef3f5;border:1px solid #b9c6cc;padding:12px;margin-top:18px;font-weight:800}
+.vch-side{background:#d9e2e6;border-left:1px solid #b9c6cc;padding:8px 6px;font-size:13px;line-height:1.9}
+.vch-side .fbtn{background:#eef3f5;border:1px solid #aebec4;margin:0 0 5px;padding:3px 9px;cursor:pointer}
+.vch-side .fbtn:hover{background:#fff}.vch-side .key{min-width:52px;color:#33505e}
+.vch-side .sh{font-size:11px;font-weight:700;color:#4a5a5a;letter-spacing:.5px;margin:10px 4px 2px}
+.vch-side>div{cursor:pointer;padding:0 4px}
+.selpanel{margin-top:12px;background:#fff;border:1px solid #9fb8c4}
+.selhead{background:#7d8b8b;color:#fff;padding:5px 9px;font-size:12.5px;font-weight:700}
+.selbody{max-height:300px;overflow:auto}
+.selrow{padding:5px 9px;cursor:pointer;border-bottom:1px solid #eef3f5}
+.selrow:hover{background:#eaf3f8}.selrow.sel{background:#fde68a}
+@media(max-width:900px){.vch-wrap{grid-template-columns:1fr}.vch-side{display:none}}
+@media print{.vch-side,.vch-accept{display:none!important}.vch-wrap{display:block}}
 </style></head><body>
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo"><div class="l1">Sheba</div><div class="l2">Accounts <b>Prime</b> <span id="appVersion" style="font-size:11px">v2.0</span></div><div class="sub" id="compSub" style="color:#cfe0e0;font-size:11px"></div></div>
+<div class="logo"><div class="l1">Sheba</div><div class="l2">Accounts <b>Prime</b> <span id="appVersion" style="font-size:11px">v2.1</span></div><div class="sub" id="compSub" style="color:#cfe0e0;font-size:11px"></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -338,7 +366,7 @@ function viewDayBook(){if(!dbFilter.from)dbFilter={from:period.from,to:period.to
  <label>To <input type="date" class="inp" style="width:auto" value="${dbFilter.to}" onchange="dbFilter.to=this.value;go('daybook')"></label>
  <input class="inp" style="width:240px" placeholder="Search party, narration, number…" value="${esc(dbFilter.q)}" oninput="dbFilter.q=this.value;clearTimeout(window._dbt);window._dbt=setTimeout(()=>go('daybook'),350)">
  <select class="inp" style="width:auto" onchange="dbFilter.type=this.value;go('daybook')"><option value="">All Types</option>
- ${["Contra","Payment","Receipt","Journal","Sales","Purchase"].map(t=>`<option ${dbFilter.type===t?"selected":""}>${t}</option>`).join("")}</select>
+ ${["Contra","Payment","Receipt","Journal","Sales","Purchase","Credit Note","Debit Note"].map(t=>`<option ${dbFilter.type===t?"selected":""}>${t}</option>`).join("")}</select>
  <button class="btn" onclick="voucherForm('Sales')">+ New Voucher</button></div></div>
  <div class="card">${voucherTable(list.slice(0,500))}${list.length>500?'<p class="muted">Showing first 500 — narrow the date or search.</p>':""}</div>`}
 function findVoucher(id){return S.vouchers.find(v=>v.id===id)}
@@ -356,51 +384,373 @@ function viewVoucher(id){const v=findVoucher(id);if(!v)return;
  <button class="btn2" onclick="go('daybook')">Back to Day Book</button></p></div>`}
 function deleteVoucher(id){if(!canDo("delete"))return alert("Your role does not allow deleting vouchers.");const v=findVoucher(id);if(!confirm("Delete this "+v.type+" voucher? This cannot be undone."))return;
  S.vouchers=S.vouchers.filter(x=>x.id!==id);audit("Delete Voucher",v.type+" "+(v.number||"")+" "+v.date);save();go("daybook")}
-/* ---------- voucher entry ---------- */
-let vf=null;
-function ledgerOptions(sel){return Object.keys(S.ledgers).sort().map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("")}
-function voucherForm(type,id){const v=id?findVoucher(id):null;
- vf={id:id||null,type:v?v.type:type,date:v?v.date:today(),number:v?v.number:"",party:v?v.party:"",narration:v?v.narration:"",
- optional:!!(v&&v.optional),postDated:(v&&v.postDated)||"",reversal:(v&&v.reversal)||"",currency:(v&&v.currency)||"BDT",rate:(v&&v.rate)||1,vchTypeCustom:(v&&v.vchTypeCustom)||"",lines:v?v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",bills:e.bills||[]}))
- :[{ledger:"",dr:"",cr:""},{ledger:"",dr:"",cr:""}],inventory:v?v.inventory||[]:[]};
- renderVoucherForm()}
-function renderVoucherForm(){const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
- $("main").innerHTML=head(vf.type+" Voucher",vf.id?"Edit voucher":"New voucher — F4 Contra, F5 Payment, F6 Receipt, F7 Journal, F8 Sales, F9 Purchase")+`
- <div class="card"><div class="row mb">
- ${["Contra","Payment","Receipt","Journal","Sales","Purchase"].map(t=>`<button class="${vf.type===t?"btn":"btn2"}" onclick="vf.type='${t}';renderVoucherForm()">${t}</button>`).join("")}</div>
- <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
- <label>Date<input type="date" class="inp" value="${vf.date}" onchange="vf.date=this.value"></label>
- <label>Voucher No.<input class="inp" value="${esc(vf.number)}" onchange="vf.number=this.value"></label>
- <label>Party Ledger<select class="inp" onchange="vf.party=this.value"><option value=""></option>${ledgerOptions(vf.party)}</select></label></div>
- <table class="mt"><tr><th>Ledger</th><th class="r">Debit</th><th class="r">Credit</th><th></th></tr>
- ${vf.lines.map((l,i)=>`<tr><td><select class="inp" onchange="vf.lines[${i}].ledger=this.value"><option value=""></option>${ledgerOptions(l.ledger)}</select></td>
- <td><input class="inp" type="number" step="0.01" value="${l.dr}" onchange="vf.lines[${i}].dr=this.value;renderVoucherForm()"></td>
- <td><input class="inp" type="number" step="0.01" value="${l.cr}" onchange="vf.lines[${i}].cr=this.value;renderVoucherForm()"></td>
- <td><button class="btn2" onclick="vf.lines.splice(${i},1);renderVoucherForm()">✕</button></td></tr>`).join("")}
- <tr><th>Total</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th><th></th></tr></table>
- <p class="${Math.abs(dr-cr)<0.005&&dr>0?"ok":"warn"} mt">${dr>0&&Math.abs(dr-cr)<0.005?"Balanced":"Difference: ৳ "+fmt(Math.abs(dr-cr))+" — Debit and Credit must match."}</p>
- <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
- <label>Custom Voucher Type<select class="inp" onchange="vf.vchTypeCustom=this.value"><option value="">Standard</option>${customVoucherTypes().map(t=>`<option ${vf.vchTypeCustom===t?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
- <label>Currency<select class="inp" onchange="vf.currency=this.value">${["BDT","USD","EUR","GBP","INR","AED"].map(c=>`<option ${vf.currency===c?"selected":""}>${c}</option>`).join("")}</select></label>
- <label>Exchange Rate (to BDT)<input type="number" step="0.0001" class="inp" value="${vf.rate}" onchange="vf.rate=this.value"></label>
- <label>Post-Dated Date<input type="date" class="inp" value="${vf.postDated}" onchange="vf.postDated=this.value"></label>
- <label>Reversal Date<input type="date" class="inp" value="${vf.reversal}" onchange="vf.reversal=this.value"></label>
- <label style="align-self:end"><input type="checkbox" ${vf.optional?"checked":""} onchange="vf.optional=this.checked"> Optional Voucher</label></div>
- <label class="mt" style="display:block">Narration<textarea class="inp" rows="2" onchange="vf.narration=this.value">${esc(vf.narration)}</textarea></label>
- <p class="row mt"><button class="btn2" onclick="vf.lines.push({ledger:'',dr:'',cr:''});renderVoucherForm()">+ Add Line</button>
- <button class="btn" onclick="saveVoucher()">Save Voucher</button>
- <button class="btn2" onclick="go('gateway')">Cancel</button></p></div>`}
-function saveVoucher(){if(!canDo("edit"))return alert("Your role is view-only.");const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
- if(!vf.date)return alert("Date is required.");if(dr<=0||Math.abs(dr-cr)>0.005)return alert("Voucher is not balanced.");
- const entries=vf.lines.filter(l=>l.ledger&&((+l.dr||0)>0||(+l.cr||0)>0))
-  .map(l=>({ledger:l.ledger,amount:(+l.cr||0)-(+l.dr||0),bills:l.bills||[]}));
- if(entries.length<2)return alert("At least two ledger lines are needed.");
- for(const e of entries)if(!S.ledgers[e.ledger])S.ledgers[e.ledger]={name:e.ledger,parent:"Suspense A/c",opening:0};
- const data={type:vf.type,date:vf.date,number:vf.number||String(S.seq),party:vf.party||entries[0].ledger,
-  narration:vf.narration,entries,inventory:vf.inventory||[],optional:!!vf.optional,postDated:vf.postDated||"",reversal:vf.reversal||"",currency:vf.currency||"BDT",rate:+vf.rate||1,vchTypeCustom:vf.vchTypeCustom||""};
+/* ---------- voucher entry: TallyPrime-style (v2.1) ---------- */
+let vf=null,vfPickState=null;
+const VCH_TYPES=["Contra","Payment","Receipt","Journal","Sales","Purchase","Credit Note","Debit Note"];
+const VCH_MODES={"Sales":[["item","Item Invoice"],["accounting","Accounting Invoice"],["voucher","As Voucher"]],
+"Purchase":[["item","Item Invoice"],["accounting","Accounting Invoice"],["voucher","As Voucher"]],
+"Credit Note":[["item","Item Invoice"],["accounting","Accounting Invoice"],["voucher","As Voucher"]],
+"Debit Note":[["item","Item Invoice"],["accounting","Accounting Invoice"],["voucher","As Voucher"]],
+"Payment":[["single","Single Entry"],["double","Double Entry"]],
+"Receipt":[["single","Single Entry"],["double","Double Entry"]],
+"Contra":[["single","Single Entry"],["double","Double Entry"]],
+"Journal":[["voucher","As Voucher"]]};
+function vfCfg(){try{return JSON.parse(localStorage.getItem("sap-vch-cfg")||"{}")}catch(e){return{}}}
+function vfSetCfg(p){localStorage.setItem("sap-vch-cfg",JSON.stringify({...vfCfg(),...p}))}
+function vfModeLabel(){const m=(VCH_MODES[vf.type]||[]).find(x=>x[0]===vf.mode);return m?m[1]:vf.mode}
+function vfDefaultLedger(type){const want={"Sales":"Sales","Credit Note":"Sales","Purchase":"Purchase","Debit Note":"Purchase"};
+ if(want[type]&&S.ledgers[want[type]])return want[type];
+ const grp={"Sales":"Sales Accounts","Credit Note":"Sales Accounts","Purchase":"Purchase Accounts","Debit Note":"Purchase Accounts"}[type];
+ if(grp){const n=Object.keys(S.ledgers).find(x=>(S.ledgers[x]||{}).parent===grp);if(n)return n}
+ return want[type]||""}
+function vfCashBank(){const n=Object.keys(S.ledgers).find(x=>["Cash-in-Hand","Bank Accounts"].includes((S.ledgers[x]||{}).parent));return n||"Cash"}
+function stockOnHand(name){const o=stockOpening(name);let q=o.qty;
+ for(const v of S.vouchers){if(vf&&vf.id&&v.id===vf.id)continue;for(const i of(v.inventory||[]))if(i.item===name)q+=invDir(v,i)*Math.abs(+i.qty||0)}
+ return q}
+function voucherForm(type,id){const v=id?findVoucher(id):null;type=v?v.type:type;
+ const cfg=vfCfg();let mode=(cfg.modes||{})[type]||((VCH_MODES[type]||[["voucher"]])[0][0]);
+ if(v&&(v.inventory||[]).length)mode="item";
+ vf={id:id||null,type,date:v?v.date:today(),number:v?v.number:"",party:v?v.party||"":"",
+  narration:v?v.narration||"":"",mode,accountLedger:vfDefaultLedger(type),
+  fromAcc:vfCashBank(),toAcc:"",items:[],addLines:[],lines:[],parts:[],bills:[],
+  dispatch:(v&&v.dispatch)||{},supplierInvNo:(v&&v.supplierInvNo)||"",supplierInvDate:(v&&v.supplierInvDate)||"",
+  optional:!!(v&&v.optional),postDated:(v&&v.postDated)||"",reversal:(v&&v.reversal)||"",
+  currency:(v&&v.currency)||"BDT",rate:(v&&v.rate)||1,vchTypeCustom:(v&&v.vchTypeCustom)||"",dirty:false,cancelled:!!(v&&v.cancelled)};
+ if(v){const partyE=v.entries.find(e=>e.ledger===v.party);
+  vf.bills=partyE?JSON.parse(JSON.stringify(partyE.bills||[])):[];
+  vf.items=(v.inventory||[]).map(i=>({item:i.item,qty:Math.abs(+i.qty||0),rate:Math.abs(+i.rate||0),disc:+i.disc||0}));
+  const others=v.entries.filter(e=>e!==partyE);
+  if(["Sales","Purchase","Credit Note","Debit Note"].includes(type)){
+   const acc=others.find(e=>e.ledger===vfDefaultLedger(type))||others[0];
+   if(acc)vf.accountLedger=acc.ledger;
+   vf.addLines=others.filter(e=>e!==acc).map(e=>({ledger:e.ledger,amount:Math.abs(e.amount),percent:""}));
+   vf.parts=others.map(e=>({ledger:e.ledger,amount:Math.abs(e.amount)}));
+  }else if(["Payment","Receipt","Contra"].includes(type)&&v.entries.length===2){
+   if(type==="Contra"){vf.fromAcc=(v.entries.find(e=>e.amount>0)||{}).ledger||vf.fromAcc;
+    vf.toAcc=(v.entries.find(e=>e.amount<0)||{}).ledger||"";vf.party=""}
+   else{vf.accountLedger=(type==="Payment"?(v.entries.find(e=>e.amount>0)||{}):(v.entries.find(e=>e.amount<0)||{})).ledger||vfCashBank();
+    vf.party=(type==="Payment"?(v.entries.find(e=>e.amount<0)||{}):(v.entries.find(e=>e.amount>0)||{})).ledger||vf.party}
+   vf.parts=[{ledger:vf.party,amount:Math.abs(v.entries[0].amount)}];
+  }
+  vf.lines=v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",bills:e.bills||[]}));
+ }
+ if(!vf.items.length)vf.items=[{item:"",qty:"",rate:"",disc:""}];
+ if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
+ if(!vf.lines.length)vf.lines=[{ledger:"",dr:"",cr:""},{ledger:"",dr:"",cr:""}];
+ view="voucher";renderVoucherForm();
+ setTimeout(()=>{const el=document.querySelector(".vf-field");if(el){el.focus();el.select&&el.select()}},60)}
+function vfCalc(){const cfg=vfCfg();let subtotal=0;
+ for(const i of vf.items){const gross=(+i.qty||0)*(+i.rate||0);subtotal+=gross-(+i.disc||0)}
+ let addTotal=0;for(const a of vf.addLines){const amt=a.percent!==""&&a.percent!=null&&a.percent!==undefined&&+a.percent?subtotal*(+a.percent)/100:(+a.amount||0);a._amt=amt;addTotal+=amt}
+ let total=subtotal+addTotal,roundOff=0;
+ if(cfg.roundOff){const r=Math.round(total);roundOff=r-total;total=r}
+ const partsTotal=vf.parts.reduce((s,p)=>s+(+p.amount||0),0);
+ const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
+ return{subtotal,addTotal,total,roundOff,partsTotal,dr,cr}}
+function vfGrandTotal(){const c=vfCalc();
+ if(vf.mode==="item")return c.total;if(vf.mode==="accounting"||vf.mode==="single")return c.partsTotal;
+ return Math.max(c.dr,c.cr)}
+function vfSidebar(){const items=[["F2","Date","periodModal()"],["F3","Company","companyModal()"],
+ ["F4","Contra","voucherForm('Contra')"],["F5","Payment","voucherForm('Payment')"],
+ ["F6","Receipt","voucherForm('Receipt')"],["F7","Journal","voucherForm('Journal')"],
+ ["F8","Sales","voucherForm('Sales')"],["F9","Purchase","voucherForm('Purchase')"],
+ ["Ctrl+H","Change Mode","vfModePopup()"],["Alt+C","Create Master","vfCreateMaster()"],
+ ["Ctrl+A","Accept","vfAccept()"],["Ctrl+P","Print","window.print()"],
+ ["F12","Configure","vfConfigure()"],["Esc","Quit","vfQuit()"]];
+ return `<aside class="vch-side">${items.map(x=>`<div class="fbtn" onclick="${x[2]}"><span class="key">${x[0]}</span>: ${x[1]}</div>`).join("")}
+ <div class="sh">MORE</div>
+ <div onclick="voucherForm('Credit Note')"><span class="key">Alt+F6</span> Credit Note</div>
+ <div onclick="voucherForm('Debit Note')"><span class="key">Alt+F5</span> Debit Note</div>
+ ${vf.id?`<div onclick="vfNav(-1)"><span class="key">PgUp</span> Previous</div>
+ <div onclick="vfNav(1)"><span class="key">PgDn</span> Next</div>
+ <div onclick="vfDelete()"><span class="key">Alt+D</span> Delete</div>
+ <div onclick="vfCancelVoucher()"><span class="key">Alt+X</span> Cancel Voucher</div>`:""}
+ <div id="selPanel" class="selpanel"></div></aside>`}
+function vfPickInput(target,value,ph,kind){return `<input class="inp vf-field vf-pick" data-target="${target}" data-kind="${kind||"ledger"}"
+ value="${esc(value||"")}" placeholder="${esc(ph||"")}" autocomplete="off"
+ onfocus="vfPick(this)" oninput="vfDirty();vfPick(this)" onkeydown="vfFieldKey(event,this)"
+ onchange="vfSetPick('${target}',this.value)">`}
+function renderVoucherForm(){const c=vfCalc(),cfg=vfCfg(),isInv=["Sales","Purchase","Credit Note","Debit Note"].includes(vf.type);
+ const partyLabel=vf.type==="Purchase"||vf.type==="Debit Note"?"Party A/c name":"Party A/c name";
+ let body="";
+ if(vf.mode==="item"&&isInv){
+  body=`<div class="vch-row"><span class="vch-lbl">${vf.type==="Sales"||vf.type==="Credit Note"?"Sales":"Purchase"} ledger</span>
+   <span class="vch-fld">${vfPickInput("accountLedger",vf.accountLedger,"Select ledger")}</span>
+   ${vf.type==="Sales"?`<button class="btn2" onclick="vfDispatchPopup()">Dispatch / Party Details</button>`:""}
+   ${vf.type==="Purchase"?`<span class="muted">Supplier Invoice No.</span><input class="inp vf-field" style="width:150px" value="${esc(vf.supplierInvNo)}" onchange="vf.supplierInvNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)">
+   <span class="muted">Date</span><input type="date" class="inp vf-field" style="width:160px" value="${vf.supplierInvDate}" onchange="vf.supplierInvDate=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)">`:""}</div>
+  <table class="vch-tbl"><thead><tr><th>Name of Item</th><th class="r">Quantity</th><th class="r">Rate</th><th>per</th>${cfg.discCol!==false?'<th class="r">Disc.</th>':""}<th class="r">Amount</th><th class="noprint"></th></tr></thead><tbody>
+  ${vf.items.map((i,ix)=>{const amt=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);const onh=i.item?stockOnHand(i.item):null;
+   return `<tr><td>${vfPickInput("item-"+ix,i.item,"Select item","item")}
+    ${i.item?`<div class="muted" style="font-size:12px">Stock on hand: ${fmt(onh)} ${esc((S.stock[i.item]||{}).unit||"")}</div>`:""}</td>
+   <td><input class="inp vf-field r-inp" type="number" step="any" value="${i.qty}" onchange="vf.items[${ix}].qty=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
+   <td><input class="inp vf-field r-inp" type="number" step="any" value="${i.rate}" onchange="vf.items[${ix}].rate=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
+   <td class="muted">${esc((S.stock[i.item]||{}).unit||"Pcs")}</td>
+   ${cfg.discCol!==false?`<td><input class="inp vf-field r-inp" type="number" step="any" value="${i.disc}" onchange="vf.items[${ix}].disc=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>`:""}
+   <td class="r"><b>${amt?fmt(amt):""}</b></td>
+   <td class="noprint"><button class="btn2" onclick="vf.items.splice(${ix},1);if(!vf.items.length)vf.items.push({item:'',qty:'',rate:'',disc:''});renderVoucherForm()">✕</button></td></tr>`}).join("")}
+  </tbody><tfoot><tr><th colspan="${cfg.discCol!==false?5:4}">Sub Total</th><th class="r">${fmt(c.subtotal)}</th><th></th></tr></tfoot></table>
+  <div class="mt"><b class="muted">Additional charges / Tax ledgers</b>
+  ${vf.addLines.map((a,ix)=>`<div class="vch-row"><span class="vch-fld">${vfPickInput("add-"+ix,a.ledger,"e.g. VAT, Freight")}</span>
+   <input class="inp vf-field" style="width:90px" type="number" step="any" placeholder="%" value="${a.percent}" onchange="vf.addLines[${ix}].percent=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)">
+   <input class="inp vf-field r-inp" style="width:150px" type="number" step="any" placeholder="Amount" value="${a.percent?fmt(a._amt):a.amount}" onchange="vf.addLines[${ix}].amount=this.value;vf.addLines[${ix}].percent='';vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)">
+   <button class="btn2" onclick="vf.addLines.splice(${ix},1);renderVoucherForm()">✕</button></div>`).join("")}
+  <button class="btn2" onclick="vf.addLines.push({ledger:'',amount:'',percent:''});renderVoucherForm()">+ Add Ledger</button></div>
+  ${c.roundOff?`<p class="muted">Round Off: ${fmt(c.roundOff)}</p>`:""}
+  <div class="vch-total"><span>Total</span><b>৳ ${fmt(c.total)}</b></div>`;
+ }else if(vf.mode==="accounting"&&isInv){
+  body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th><th class="noprint"></th></tr></thead><tbody>
+  ${vf.parts.map((p,ix)=>`<tr><td>${vfPickInput("part-"+ix,p.ledger,"Select "+(vf.type==="Sales"?"sales":"purchase")+" ledger")}</td>
+   <td><input class="inp vf-field r-inp" type="number" step="any" value="${p.amount}" onchange="vf.parts[${ix}].amount=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
+   <td class="noprint"><button class="btn2" onclick="vf.parts.splice(${ix},1);if(!vf.parts.length)vf.parts.push({ledger:'',amount:''});renderVoucherForm()">✕</button></td></tr>`).join("")}
+  </tbody><tfoot><tr><th>Total</th><th class="r">${fmt(c.partsTotal)}</th><th></th></tr></tfoot></table>
+  <button class="btn2 mt" onclick="vf.parts.push({ledger:'',amount:''});renderVoucherForm()">+ Add Particulars</button>`;
+ }else if(vf.mode==="single"&&vf.type==="Contra"){
+  body=`<div class="vch-row"><span class="vch-lbl">From A/c</span><span class="vch-fld">${vfPickInput("fromAcc",vf.fromAcc,"Cash / Bank")}</span></div>
+  <div class="vch-row"><span class="vch-lbl">To A/c</span><span class="vch-fld">${vfPickInput("toAcc",vf.toAcc,"Cash / Bank")}</span></div>
+  <div class="vch-row"><span class="vch-lbl">Amount</span><input class="inp vf-field r-inp" style="width:200px" type="number" step="any"
+   value="${vf.parts[0]?vf.parts[0].amount:""}" onchange="vf.parts[0]={ledger:vf.toAcc,amount:this.value};vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></div>`;
+ }else if(vf.mode==="single"){
+  const accLbl=vf.type==="Payment"?"Account (Cash/Bank)":"Account (Cash/Bank)";
+  body=`<div class="vch-row"><span class="vch-lbl">${accLbl}</span><span class="vch-fld">${vfPickInput("accountLedger",vf.accountLedger,"Cash / Bank")}</span></div>
+  <table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th><th class="noprint"></th></tr></thead><tbody>
+  ${vf.parts.map((p,ix)=>`<tr><td>${vfPickInput("part-"+ix,p.ledger,"Select ledger")}</td>
+   <td><input class="inp vf-field r-inp" type="number" step="any" value="${p.amount}" onchange="vf.parts[${ix}].amount=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
+   <td class="noprint"><button class="btn2" onclick="vf.parts.splice(${ix},1);if(!vf.parts.length)vf.parts.push({ledger:'',amount:''});renderVoucherForm()">✕</button></td></tr>`).join("")}
+  </tbody><tfoot><tr><th>Total</th><th class="r">${fmt(c.partsTotal)}</th><th></th></tr></tfoot></table>
+  <button class="btn2 mt" onclick="vf.parts.push({ledger:'',amount:''});renderVoucherForm()">+ Add Particulars</button>`;
+ }else{ /* As Voucher / Double Entry */
+  const toBy=cfg.toBy;
+  body=`<table class="vch-tbl"><thead><tr><th style="width:70px">${toBy?"Dr/Cr":"To/By"}</th><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th><th class="noprint"></th></tr></thead><tbody>
+  ${vf.lines.map((l,ix)=>`<tr><td><b>${(+l.cr||0)>0?(toBy?"Cr":"By"):(toBy?"Dr":"To")}</b></td>
+   <td>${vfPickInput("line-"+ix,l.ledger,"Select ledger")}</td>
+   <td><input class="inp vf-field r-inp" type="number" step="any" value="${l.dr}" onchange="vf.lines[${ix}].dr=this.value;if(this.value)vf.lines[${ix}].cr='';vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
+   <td><input class="inp vf-field r-inp" type="number" step="any" value="${l.cr}" onchange="vf.lines[${ix}].cr=this.value;if(this.value)vf.lines[${ix}].dr='';vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
+   <td class="noprint"><button class="btn2" onclick="vf.lines.splice(${ix},1);renderVoucherForm()">✕</button></td></tr>`).join("")}
+  </tbody><tfoot><tr><th colspan="2">Total</th><th class="r">${fmt(c.dr)}</th><th class="r">${fmt(c.cr)}</th><th></th></tr></tfoot></table>
+  <p class="${Math.abs(c.dr-c.cr)<0.005&&c.dr>0?"ok":"warn"} mt">${c.dr>0&&Math.abs(c.dr-c.cr)<0.005?"Balanced":"Difference: ৳ "+fmt(Math.abs(c.dr-c.cr))}</p>
+  <button class="btn2 mt" onclick="vf.lines.push({ledger:'',dr:'',cr:''});renderVoucherForm()">+ Add Line</button>`;
+ }
+ $("main").innerHTML=`<div class="vch-wrap"><div class="vch-main">
+ <div class="vch-head"><div><b>${esc(company)}</b><div class="muted" style="color:#cfe0e0">${vf.id?"Voucher Alteration":"Voucher Creation"}</div></div>
+ <div class="vch-title">${esc(vf.type)} <span class="badge">${esc(vfModeLabel())}</span>${vf.cancelled?' <span class="badge" style="background:#fee2e2;color:#b91c1c">Cancelled</span>':""}</div>
+ <div class="vch-no"><label>No. <input class="inp vf-field" style="width:110px" value="${esc(vf.number)}" placeholder="Auto"
+   onchange="vf.number=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></label>
+ <label>Date <input type="date" class="inp vf-field" style="width:165px" value="${vf.date}"
+   onchange="vf.date=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></label></div></div>
+ <div class="vch-body">
+ ${!(vf.mode==="single"&&vf.type==="Contra")?`<div class="vch-row"><span class="vch-lbl">${partyLabel}</span>
+  <span class="vch-fld">${vfPickInput("party",vf.party,"Select party ledger")}</span>
+  ${vf.party&&S.ledgers[vf.party]?`<span class="muted">Current balance: ৳ ${fmt(Math.abs(ledgerBalanceNow(vf.party)))} ${ledgerBalanceNow(vf.party)<0?"Dr":"Cr"}</span>`:""}
+  ${cfg.billWise!==false&&isInv?`<button class="btn2" onclick="vfBillPopup()">Bill-wise Details${vf.bills.length?" ("+vf.bills.length+")":""}</button>`:""}</div>`:""}
+ ${body}
+ <label class="mt" style="display:block"><b>Narration</b>
+ <textarea class="inp vf-field" rows="2" onchange="vf.narration=this.value;vfDirty()">${esc(vf.narration)}</textarea></label>
+ <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+ <label>Currency<select class="inp" onchange="vf.currency=this.value;vfDirty()">${["BDT","USD","EUR","GBP","INR","AED"].map(x=>`<option ${vf.currency===x?"selected":""}>${x}</option>`).join("")}</select></label>
+ <label>Exchange Rate<input type="number" step="0.0001" class="inp" value="${vf.rate}" onchange="vf.rate=this.value;vfDirty()"></label>
+ <label>Post-Dated Date<input type="date" class="inp" value="${vf.postDated}" onchange="vf.postDated=this.value;vfDirty()"></label>
+ <label>Reversal Date<input type="date" class="inp" value="${vf.reversal}" onchange="vf.reversal=this.value;vfDirty()"></label>
+ <label style="align-self:end"><input type="checkbox" ${vf.optional?"checked":""} onchange="vf.optional=this.checked;vfDirty()"> Optional Voucher</label></div>
+ <div class="vch-accept"><span>Accept?</span>
+ <button class="btn" onclick="vfAccept()">Yes (Ctrl+A)</button>
+ <button class="btn2" onclick="vfQuit()">No (Esc)</button></div>
+ </div></div>${vfSidebar()}</div>`;
+ if(vfPickState)vfPickRender()}
+function ledgerBalanceNow(name){const t=ledgerTotals()[name];return t?t.closing:0}
+function vfDirty(){if(vf)vf.dirty=true}
+function vfSetPick(target,value){value=(value||"").trim();if(!vf)return;
+ if(target==="party")vf.party=value;
+ else if(target==="accountLedger")vf.accountLedger=value;
+ else if(target==="fromAcc")vf.fromAcc=value;
+ else if(target==="toAcc")vf.toAcc=value;
+ else if(target.startsWith("item-"))vf.items[+target.slice(5)].item=value;
+ else if(target.startsWith("add-"))vf.addLines[+target.slice(4)].ledger=value;
+ else if(target.startsWith("part-"))vf.parts[+target.slice(5)].ledger=value;
+ else if(target.startsWith("line-"))vf.lines[+target.slice(5)].ledger=value;
+ vfDirty()}
+function vfPick(el){vfPickState={target:el.dataset.target,kind:el.dataset.kind,q:el.value,sel:0,el};vfPickRender()}
+function vfPickList(){const q=(vfPickState.q||"").trim().toLowerCase();
+ const names=vfPickState.kind==="item"?stockItemNames():Object.keys(S.ledgers).sort();
+ return names.filter(n=>!q||n.toLowerCase().includes(q)).slice(0,200)}
+function vfPickRender(){const p=$("selPanel");if(!p||!vfPickState)return;
+ const list=vfPickList();vfPickState.list=list;
+ p.innerHTML=`<div class="selhead">${vfPickState.kind==="item"?"List of Stock Items":"List of Ledgers"}</div>
+ <div class="selbody">${list.map((n,i)=>`<div class="selrow ${i===vfPickState.sel?"sel":""}" onmousedown="event.preventDefault();vfPickChoose(${i})">${esc(n)}</div>`).join("")
+ ||'<div class="selrow muted">No match — Alt+C to create</div>'}</div>
+ <div class="selhead" style="cursor:pointer" onmousedown="event.preventDefault();vfCreateMaster()">Alt+C: Create</div>`}
+function vfPickChoose(i){const n=(vfPickState.list||[])[i];if(n===undefined)return;
+ const target=vfPickState.target;vfSetPick(target,n);vfPickState=null;renderVoucherForm();
+ setTimeout(()=>{const els=[...document.querySelectorAll(".vf-field")];
+  const ix=els.findIndex(e=>e.dataset&&e.dataset.target===target);
+  const nxt=els[ix+1]||els[ix];if(nxt){nxt.focus();nxt.select&&nxt.select()}},40)}
+function vfFieldKey(e,el){
+ if(vfPickState&&el.dataset&&el.dataset.target===vfPickState.target){
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
+   const n=(vfPickState.list||[]).length;if(n)vfPickState.sel=(vfPickState.sel+(e.key==="ArrowDown"?1:-1)+n)%n;vfPickRender();return}
+  if(e.key==="Enter"&&(vfPickState.list||[]).length){e.preventDefault();vfPickChoose(vfPickState.sel);return}}
+ if(e.key==="Enter"&&el.tagName!=="TEXTAREA"){e.preventDefault();
+  if(el.dataset&&el.dataset.target)vfSetPick(el.dataset.target,el.value);
+  vfPickState=null;
+  const els=[...document.querySelectorAll(".vf-field")];const ix=els.indexOf(el);
+  if(ix>=0&&ix<els.length-1){els[ix+1].focus();els[ix+1].select&&els[ix+1].select()}
+  else vfAccept()}}
+function vfModePopup(){const modes=VCH_MODES[vf.type]||[];
+ openModal(`<h2>Change Mode — ${esc(vf.type)}</h2>
+ ${modes.map(m=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="vfSetMode('${m[0]}')">${vf.mode===m[0]?"●":"○"} ${m[1]}</button></p>`).join("")}
+ <p class="muted">Ctrl+H</p>`)}
+function vfSetMode(m){vf.mode=m;const cfg=vfCfg();cfg.modes={...(cfg.modes||{}),[vf.type]:m};vfSetCfg(cfg);
+ closeModal();vfDirty();renderVoucherForm()}
+function vfConfigure(){const cfg=vfCfg();
+ openModal(`<h2>Configure (F12) — ${esc(vf.type)}</h2>
+ <p><label><input type="checkbox" id="cfgRound" ${cfg.roundOff?"checked":""}> Round off total</label></p>
+ <p><label><input type="checkbox" id="cfgDisc" ${cfg.discCol!==false?"checked":""}> Show Discount column</label></p>
+ <p><label><input type="checkbox" id="cfgBill" ${cfg.billWise!==false?"checked":""}> Bill-wise details</label></p>
+ <p><label><input type="checkbox" id="cfgToBy" ${cfg.toBy?"checked":""}> Use Dr/Cr instead of To/By</label></p>
+ <p class="row"><button class="btn" onclick="vfSaveCfg()">Accept</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+function vfSaveCfg(){vfSetCfg({roundOff:$("cfgRound").checked,discCol:$("cfgDisc").checked,
+ billWise:$("cfgBill").checked,toBy:$("cfgToBy").checked});closeModal();renderVoucherForm()}
+function vfDispatchPopup(){const d=vf.dispatch||{};
+ openModal(`<h2>Dispatch Details / Party Details</h2>
+ <div class="grid" style="grid-template-columns:1fr 1fr">
+ <label>Delivery Note No.<input id="dNote" class="inp" value="${esc(d.note||"")}"></label>
+ <label>Dispatch through<input id="dThrough" class="inp" value="${esc(d.through||"")}"></label>
+ <label>Destination<input id="dDest" class="inp" value="${esc(d.destination||"")}"></label>
+ <label>Carrier / Transporter<input id="dCarrier" class="inp" value="${esc(d.carrier||"")}"></label>
+ <label>Buyer Name<input id="dBuyer" class="inp" value="${esc(d.buyer||vf.party||"")}"></label>
+ <label>Buyer Address<input id="dAddr" class="inp" value="${esc(d.address||"")}"></label>
+ <label>Buyer Phone<input id="dPhone" class="inp" value="${esc(d.phone||"")}"></label>
+ <label>Order No. / Date<input id="dOrder" class="inp" value="${esc(d.order||"")}"></label></div>
+ <p class="row mt"><button class="btn" onclick="vfSaveDispatch()">Accept</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+function vfSaveDispatch(){vf.dispatch={note:$("dNote").value,through:$("dThrough").value,destination:$("dDest").value,
+ carrier:$("dCarrier").value,buyer:$("dBuyer").value,address:$("dAddr").value,phone:$("dPhone").value,order:$("dOrder").value};
+ vfDirty();closeModal();renderVoucherForm()}
+function vfBillPopup(){if(!vf.bills.length)vf.bills=[{type:"New Ref",name:vf.number||"",due:"",days:"",amount:vfGrandTotal()||""}];
+ openModal(`<h2>Bill-wise Details — ${esc(vf.party||"Party")}</h2>
+ <table><tr><th>Type of Ref</th><th>Name</th><th>Due Date</th><th>Credit Days</th><th class="r">Amount</th><th></th></tr>
+ ${vf.bills.map((b,i)=>`<tr><td><select class="inp" onchange="vf.bills[${i}].type=this.value">
+  ${["New Ref","Agst Ref","Advance","On Account"].map(t=>`<option ${b.type===t?"selected":""}>${t}</option>`).join("")}</select></td>
+ <td><input class="inp" value="${esc(b.name||"")}" onchange="vf.bills[${i}].name=this.value"></td>
+ <td><input type="date" class="inp" value="${b.due||""}" onchange="vf.bills[${i}].due=this.value"></td>
+ <td><input type="number" class="inp" style="width:80px" value="${b.days||""}" onchange="vf.bills[${i}].days=this.value;if(this.value&&vf.date){const d=new Date(vf.date);d.setDate(d.getDate()+(+this.value));vf.bills[${i}].due=d.toISOString().slice(0,10);vfBillPopup()}"></td>
+ <td><input type="number" step="any" class="inp r-inp" value="${b.amount}" onchange="vf.bills[${i}].amount=this.value"></td>
+ <td><button class="btn2" onclick="vf.bills.splice(${i},1);vfBillPopup()">✕</button></td></tr>`).join("")}</table>
+ <p class="muted">Voucher total: ৳ ${fmt(vfGrandTotal())} • Bill total: ৳ ${fmt(vf.bills.reduce((s,b)=>s+(+b.amount||0),0))}</p>
+ <p class="row"><button class="btn2" onclick="vf.bills.push({type:'New Ref',name:'',due:'',days:'',amount:''});vfBillPopup()">+ Add Bill</button>
+ <button class="btn" onclick="vfDirty();closeModal();renderVoucherForm()">Accept</button></p>`)}
+function vfCreateMaster(){const kind=vfPickState?fieldKind():fieldKind();
+ const target=vfPickState?vfPickState.target:"party";
+ const pre=vfPickState?vfPickState.q:"";
+ if(kind==="item"){openModal(`<h2>Stock Item Creation</h2>
+  <label>Name<input id="cmName" class="inp" value="${esc(pre||"")}"></label>
+  <label class="mt" style="display:block">Under (Group)<input id="cmGroup" class="inp" placeholder="e.g. Mobile Phone"></label>
+  <label class="mt" style="display:block">Unit<input id="cmUnit" class="inp" value="Pcs"></label>
+  <p class="row mt"><button class="btn" onclick="vfSaveMaster('${target}','item')">Accept</button>
+  <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+ else{openModal(`<h2>Ledger Creation</h2>
+  <label>Name<input id="cmName" class="inp" value="${esc(pre||"")}"></label>
+  <label class="mt" style="display:block">Under (Group)<select id="cmGroup" class="inp">
+  ${Object.keys(S.groups).filter(g=>g!=="Primary").sort().map(g=>`<option ${g==="Sundry Debtors"?"selected":""}>${esc(g)}</option>`).join("")}</select></label>
+  <label class="mt" style="display:block">Opening Balance<input id="cmOpen" type="number" step="any" class="inp" value="0"></label>
+  <p class="row mt"><button class="btn" onclick="vfSaveMaster('${target}','ledger')">Accept</button>
+  <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+ setTimeout(()=>{const el=$("cmName");if(el){el.focus();el.select()}},50)}
+function fieldKind(){const el=document.activeElement;return el&&el.dataset&&el.dataset.kind==="item"?"item":"ledger"}
+function vfSaveMaster(target,kind){const name=$("cmName").value.trim();if(!name)return alert("Name is required.");
+ if(kind==="item"){if(!S.stock[name])S.stock[name]={name,parent:$("cmGroup").value.trim(),unit:$("cmUnit").value.trim()||"Pcs",openingQty:0,openingRate:0,openingValue:0};
+  audit("Create Stock Item",name)}
+ else{if(!S.ledgers[name])S.ledgers[name]={name,parent:$("cmGroup").value,opening:+$("cmOpen").value||0};
+  audit("Create Ledger",name)}
+ save();closeModal();vfSetPick(target,name);vfPickState=null;renderVoucherForm()}
+function vfBuildEntries(){const c=vfCalc(),entries=[];let inventory=[];
+ const bills=vf.bills.filter(b=>b.name||+b.amount).map(b=>({name:b.name||"Bill",type:b.type||"New Ref",
+  due:b.due||"",amount:Math.abs(+b.amount||0)}));
+ const partyBills=sign=>bills.map(b=>({...b,amount:sign*b.amount}));
+ if(vf.mode==="item"){
+  const saleSide=["Sales","Debit Note"].includes(vf.type);
+  entries.push({ledger:vf.party,amount:saleSide?-c.total:c.total,bills:partyBills(saleSide?-1:1)});
+  entries.push({ledger:vf.accountLedger,amount:saleSide?c.subtotal:-c.subtotal,bills:[]});
+  for(const a of vf.addLines)if(a.ledger&&a._amt)entries.push({ledger:a.ledger,amount:saleSide?a._amt:-a._amt,bills:[]});
+  if(c.roundOff)entries.push({ledger:"Round Off",amount:saleSide?-c.roundOff:c.roundOff,bills:[]});
+  inventory=vf.items.filter(i=>i.item&&(+i.qty||0)>0).map(i=>{const amt=(+i.qty)*(+i.rate)-(+i.disc||0);
+   return{item:i.item,qty:+i.qty,rate:+i.rate,disc:+i.disc||0,amount:(vf.type==="Purchase"||vf.type==="Credit Note")?-amt:amt}});
+ }else if(vf.mode==="accounting"){
+  const saleSide=["Sales","Debit Note"].includes(vf.type);
+  entries.push({ledger:vf.party,amount:saleSide?-c.partsTotal:c.partsTotal,bills:partyBills(saleSide?-1:1)});
+  for(const p of vf.parts)if(p.ledger&&+p.amount)entries.push({ledger:p.ledger,amount:saleSide?+p.amount:-+p.amount,bills:[]});
+ }else if(vf.mode==="single"&&vf.type==="Contra"){
+  const amt=+((vf.parts[0]||{}).amount)||0;
+  entries.push({ledger:vf.toAcc,amount:-amt,bills:[]},{ledger:vf.fromAcc,amount:amt,bills:[]});
+ }else if(vf.mode==="single"){
+  const pay=vf.type==="Payment";
+  entries.push({ledger:vf.accountLedger,amount:pay?c.partsTotal:-c.partsTotal,bills:[]});
+  vf.parts.forEach((p,ix)=>{if(p.ledger&&+p.amount)entries.push({ledger:p.ledger,
+   amount:pay?-+p.amount:+p.amount,bills:ix===0?partyBills(pay?-1:1):[]})});
+ }else{
+  for(const l of vf.lines)if(l.ledger&&((+l.dr||0)>0||(+l.cr||0)>0))
+   entries.push({ledger:l.ledger,amount:(+l.cr||0)-(+l.dr||0),bills:l.bills||[]});
+ }
+ return{entries:entries.filter(e=>e.ledger&&Math.abs(e.amount)>0.0005),inventory}}
+function vfAccept(){if($("modal").innerHTML&&document.querySelector(".modal")){/* allow accept over popup */}
+ const{entries}=vfBuildEntries();const dr=entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
+ const cr=entries.filter(e=>e.amount>0).reduce((s,e)=>s+e.amount,0);
+ openModal(`<h2 style="text-align:center">Accept?</h2>
+ <p style="text-align:center" class="muted">${esc(vf.type)} • ${esc(vfModeLabel())} • ৳ ${fmt(Math.max(dr,cr))}</p>
+ <p class="row" style="justify-content:center"><button class="btn" id="vfYes" onclick="closeModal();saveVoucher()">Yes</button>
+ <button class="btn2" onclick="closeModal()">No</button></p>`);
+ setTimeout(()=>{const b=$("vfYes");if(b)b.focus()},50)}
+function saveVoucher(){if(!canDo("edit"))return alert("Your role is view-only.");
+ if(!vf.date)return alert("Date is required.");
+ const{entries,inventory}=vfBuildEntries();
+ const dr=entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
+ const cr=entries.filter(e=>e.amount>0).reduce((s,e)=>s+e.amount,0);
+ if(entries.length<2||dr<=0||Math.abs(dr-cr)>0.01)return alert("Voucher is not balanced. Debit ৳ "+fmt(dr)+" • Credit ৳ "+fmt(cr));
+ if(["Sales","Purchase","Credit Note","Debit Note"].includes(vf.type)&&vf.mode!=="voucher"&&!vf.party)
+  return alert("Party A/c name is required.");
+ for(const e of entries)if(!S.ledgers[e.ledger])
+  S.ledgers[e.ledger]={name:e.ledger,parent:e.ledger==="Round Off"?"Indirect Expenses":"Suspense A/c",opening:0};
+ for(const i of inventory)if(!S.stock[i.item])
+  S.stock[i.item]={name:i.item,parent:"",unit:"Pcs",openingQty:0,openingRate:0,openingValue:0};
+ const data={type:vf.type,date:vf.date,number:vf.number||String(S.seq),
+  party:vf.party||entries[0].ledger,narration:vf.narration,entries,inventory,
+  dispatch:vf.dispatch,supplierInvNo:vf.supplierInvNo,supplierInvDate:vf.supplierInvDate,
+  optional:!!vf.optional,postDated:vf.postDated||"",reversal:vf.reversal||"",
+  currency:vf.currency||"BDT",rate:+vf.rate||1,vchTypeCustom:vf.vchTypeCustom||"",cancelled:!!vf.cancelled};
+ const wasNew=!vf.id;
  if(vf.id){Object.assign(findVoucher(vf.id),data);audit("Edit Voucher",data.type+" "+data.number)}
  else{data.id="v"+Date.now()+"-"+(S.seq++);S.vouchers.push(data);audit("Create Voucher",data.type+" "+data.number+" ৳"+fmt(dr))}
- save();go("daybook")}
+ save();toast(data.type+" voucher "+data.number+" saved");
+ if(wasNew)voucherForm(data.type);else viewVoucher(data.id)}
+function vfQuit(){if(vf&&vf.dirty&&!confirm("Quit? Unsaved changes will be lost."))return;
+ vf=null;vfPickState=null;go("gateway")}
+function vfNav(dir){if(!vf||!vf.id)return;
+ const list=[...S.vouchers].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+ const ix=list.findIndex(v=>v.id===vf.id);const nxt=list[ix+dir];
+ if(nxt)voucherForm(nxt.type,nxt.id);else toast(dir<0?"No previous voucher":"No next voucher")}
+function vfDelete(){if(!vf||!vf.id)return;const id=vf.id;vf=null;deleteVoucher(id)}
+function vfCancelVoucher(){if(!vf||!vf.id)return;const v=findVoucher(vf.id);
+ if(!confirm((v.cancelled?"Restore":"Cancel")+" this voucher?"))return;
+ v.cancelled=!v.cancelled;audit(v.cancelled?"Cancel Voucher":"Restore Voucher",v.type+" "+(v.number||""));
+ save();voucherForm(v.type,v.id)}
+function vfKeyHandler(e){
+ if(view!=="voucher"||!vf)return false;
+ const k=e.key.toLowerCase();
+ if(e.ctrlKey&&k==="h"){e.preventDefault();vfModePopup();return true}
+ if(e.ctrlKey&&k==="a"){e.preventDefault();vfAccept();return true}
+ if(e.altKey&&k==="c"){e.preventDefault();vfCreateMaster();return true}
+ if(e.altKey&&k==="d"){e.preventDefault();vfDelete();return true}
+ if(e.altKey&&k==="x"){e.preventDefault();vfCancelVoucher();return true}
+ if(e.altKey&&e.key==="F6"){e.preventDefault();voucherForm("Credit Note");return true}
+ if(e.altKey&&e.key==="F5"){e.preventDefault();voucherForm("Debit Note");return true}
+ if(e.key==="F12"){e.preventDefault();vfConfigure();return true}
+ if(e.key==="PageUp"){e.preventDefault();vfNav(-1);return true}
+ if(e.key==="PageDown"){e.preventDefault();vfNav(1);return true}
+ if(e.key==="Escape"){e.preventDefault();
+  if($("modal").innerHTML)closeModal();else vfQuit();return true}
+ return false}
+
 
 /* ---------- ledgers / chart (table format) ---------- */
 let chartFilter={q:"",group:""};let chartSel=0,chartShownNames=[];
@@ -1399,6 +1749,7 @@ function goToResults(q){q=(q||"").toLowerCase();
   ledgers.map(n=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();ledgerStatement('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}</button></p>`).join("")+
   vouchers.map(v=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewVoucher('${v.id}')">${v.date} ${esc(v.type)} ${esc(v.number||"")} — ${esc(v.party||"")}</button></p>`).join("")}
 document.addEventListener("keydown",e=>{
+ if(vfKeyHandler(e))return;
  if(e.altKey&&/^[fFgGkKyYzZoOeEmMpP]$/.test(e.key)){e.preventDefault();const k=e.key.toLowerCase();
   ({f:()=>{const b=$("findBox");if(b){b.focus();b.select()}},g:()=>openGoTo(),k:companyMenu,y:dataMenu,z:exchangeMenu,
    o:()=>go("import"),e:exportMenu,m:shareMenu,p:()=>window.print()}[k])();return}
@@ -1418,7 +1769,7 @@ document.addEventListener("keydown",e=>{
 function openLedgerSearch(){chartMode="search";chartFilter={q:"",group:""};go("chart");
  setTimeout(()=>{const q=$("chartQ");if(q){q.focus();q.select()}},60)}
 function voucherMenu(){openModal(`<h2>Vouchers</h2>
- ${[["F4","Contra"],["F5","Payment"],["F6","Receipt"],["F7","Journal"],["F8","Sales"],["F9","Purchase"]]
+ ${[["F4","Contra"],["F5","Payment"],["F6","Receipt"],["F7","Journal"],["F8","Sales"],["F9","Purchase"],["Alt+F6","Credit Note"],["Alt+F5","Debit Note"]]
   .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();voucherForm('${x[1]}')"><b>${x[0]}</b>&nbsp;&nbsp;${x[1]}</button></p>`).join("")}
  <p class="muted">Or press F4–F9 directly.</p>`)}
 function openLedgerAlter(){chartMode="alter";chartFilter={q:"",group:""};go("chart");
@@ -1463,7 +1814,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.0.0";
+const APP_VERSION="2.1.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
