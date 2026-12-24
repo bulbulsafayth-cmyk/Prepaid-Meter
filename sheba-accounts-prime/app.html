@@ -94,9 +94,22 @@ main>.grid,main>.card{margin-bottom:14px}
 .gwnote{padding:0 34px 22px;color:#64748b;font-size:12.5px}
 @media(max-width:900px){.gwlayout{grid-template-columns:1fr}.gwpanel .gwbody{padding-left:24px}.wrap{grid-template-columns:1fr}.side{display:none}}
 @media print{.gwstrip{display:none!important}}
+
+/* v2.0 latest-Prime features */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:13px}
+.tile{background:#fff;border:1px solid #c9d8e6;border-top:4px solid #2e6b8a;border-radius:10px;padding:15px 16px;box-shadow:0 1px 3px rgba(11,61,102,.08)}
+.tile .v{font-size:22px;font-weight:800;color:#0b3d66;font-variant-numeric:tabular-nums}
+.tile .sub2{font-size:12px;color:#64748b}.bar{height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin-top:9px}.bar i{display:block;height:100%;background:#2e8b6e}
+.trytile{background:#fff7e6;border:1px solid #f2c94c;border-radius:10px;padding:14px 16px;margin-top:16px}
+.invoice{position:relative;background:#fff;border:1px solid #cbd5e1;padding:34px;max-width:820px;margin:0 auto;overflow:hidden}
+.invoice .wm{position:absolute;inset:38% 0 auto;text-align:center;font-size:54px;font-weight:800;color:rgba(11,61,102,.07);transform:rotate(-18deg);pointer-events:none}
+.invoice.modern{border-top:10px solid #0b3d66}.invoice.compact{padding:20px;font-size:13px}
+.invoice table th{background:#eaf2fa;color:#0b3d66}
+.chip{display:inline-block;background:#e0f2fe;color:#075985;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin:2px}
+@media print{.invoice{border:0}}
 </style></head><body>
 <header class="top">
-<div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openGoTo(this.value)}"></div>
+<div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
 <div class="logo"><div class="l1">Sheba</div><div class="l2">Accounts <b>Prime</b> <span id="appVersion" style="font-size:11px">v1.5</span></div><div class="sub" id="compSub" style="color:#cfe0e0;font-size:11px"></div></div>
 <nav class="topmenu">
@@ -112,6 +125,8 @@ main>.grid,main>.card{margin-bottom:14px}
 </nav></div></header>
 <div class="gwstrip"><span id="gwStripTitle">Gateway of Sheba Accounts</span><span class="upd" id="updateBtn" onclick="checkForUpdate()">&#8635; Refresh / Update</span></div>
 <input type="file" id="restoreFile" accept=".json" hidden onchange="restoreJSON(this)">
+<input type="file" id="jsonImpFile" accept=".json" hidden onchange="importJSONExchange(this)">
+<input type="file" id="csvImpFile" accept=".csv" hidden onchange="importLedgersCSV(this)">
 <div id="seqHint" class="noprint"></div>
 <div class="wrap"><main id="main"></main>
 <aside class="side">
@@ -146,16 +161,16 @@ let company=localStorage.getItem("sap-company")||"Sheba Distribution";
 let period=JSON.parse(localStorage.getItem("sap-period")||'{"from":"2026-01-01","to":"2026-12-31"}');
 let S=null, view="gateway";
 const BUILTIN_GROUPS={"Primary":"","Capital Account":"Primary","Reserves & Surplus":"Capital Account","Current Assets":"Primary","Bank Accounts":"Current Assets","Cash-in-Hand":"Current Assets","Sundry Debtors":"Current Assets","Stock-in-Hand":"Current Assets","Deposits (Asset)":"Current Assets","Loans & Advances (Asset)":"Current Assets","Fixed Assets":"Primary","Investments":"Primary","Misc. Expenses (ASSET)":"Primary","Suspense A/c":"Primary","Current Liabilities":"Primary","Sundry Creditors":"Current Liabilities","Duties & Taxes":"Current Liabilities","Provisions":"Current Liabilities","Loans (Liability)":"Primary","Bank OD A/c":"Loans (Liability)","Secured Loans":"Loans (Liability)","Unsecured Loans":"Loans (Liability)","Sales Accounts":"Primary","Purchase Accounts":"Primary","Direct Incomes":"Primary","Direct Expenses":"Primary","Indirect Incomes":"Primary","Indirect Expenses":"Primary","Branch / Divisions":"Primary"};
-function blankState(){return{groups:{...BUILTIN_GROUPS},ledgers:{},stock:{},godowns:{},units:{},vouchers:[],audit:[],seq:1,demo:false}}
+function blankState(){return{groups:{...BUILTIN_GROUPS},ledgers:{},stock:{},godowns:{},units:{},vouchers:[],audit:[],seq:1,demo:false,settings:null,bankLines:[],modules:{}}}
 /* IndexedDB */
 let dbp=new Promise((res,rej)=>{const r=indexedDB.open("sheba-accounts-prime",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbGet(k){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}
 async function idbSet(k,v){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv","readwrite").objectStore("kv").put(v,k);q.onsuccess=()=>res(1);q.onerror=()=>res(0)})}
 let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>idbSet(company,S),250)}
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
- $("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway")}
+ ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
-function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,audit:viewAudit,utilities:viewUtilities,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
+function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
 function head(t,sub){return `<div class="muted">Gateway of Sheba Accounts</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
 function fmtDateShort(iso){if(!iso)return"—";const d=new Date(iso+"T00:00:00");const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return d.getDate()+"-"+M[d.getMonth()]+"-"+String(d.getFullYear()).slice(2)}
 function lastEntryDate(){let m="";for(const v of S.vouchers)if(v.date>m)m=v.date;return m}
@@ -193,6 +208,8 @@ function viewGateway(){const sel=gwSelectable();if(!sel.includes(gwSel))gwSel=se
   <p class="muted" style="margin-top:18px">${Object.keys(S.ledgers).length.toLocaleString()} ledgers • ${S.vouchers.length.toLocaleString()} vouchers • ${Object.keys(S.stock).length.toLocaleString()} stock items${S.demo?' • <span class="badge">DEMO DATA</span>':""}</p>
   ${S.vouchers.length===0?`<div class="warn">No data yet. Import your Tally Masters + Vouchers XML, or load demo data to try the software first.</div>
   <p class="row mt"><button class="btn" onclick="go('import')">Import Tally XML</button><button class="btn2" onclick="loadDemo()">Load Demo Data</button></p>`:""}
+  ${tryNowTile()}
+  <p class="muted" style="margin-top:10px">${backupStatusText()}</p>
   <p class="muted noprint" style="margin-top:14px">Keyboard: <b>D-A-L</b> Ledger • <b>D-I-M-I</b> Stock Item Analysis • <b>I-I-A</b> Stock Item Alter • <b>A-G-A</b> Group Alter • <b>A-L-A</b> Ledger Alter • <b>↑↓ + Enter</b> menu • <b>Alt+F</b> Find • <b>Alt+G</b> Go To</p>
  </div>
  <div class="gwpanel"><div class="gwh">Gateway of Sheba Accounts</div><div class="gwbody">
@@ -207,7 +224,7 @@ function alterMenu(){openModal(`<h2>Alter</h2>
  ${[["Accounts Ledger Alter (A-L-A)","openLedgerAlter()"],["Accounts Group Alter (A-G-A)","go('groupalter')"],["Stock Item Alter (I-I-A)","go('stockalter')"],["Chart of Accounts (D-A-L)","openLedgerSearch()"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function moreReports(){openModal(`<h2>Display More Reports</h2>
- ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Outstanding / Due","go('outstanding')"],["Bank Reconciliation","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["Smart Dashboard","go('dashboard')"],["Audit Log","go('audit')"]]
+ ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Cash / Bank Book","viewReportHub('cashbank')"],["Group Summary","viewReportHub('group')"],["Sales Register","viewReportHub('salesreg')"],["Purchase Register","viewReportHub('purchasereg')"],["Outstanding / Due","go('outstanding')"],["Ageing Analysis","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Funds Flow","viewReportHub('fundsflow')"],["Banking Activities","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["VAT (Mushak) Summary — Estimate","viewReportHub('vat')"],["TDS / VDS Summary — Estimate","viewReportHub('tds')"],["Smart Dashboard","go('dashboard')"],["Edit Log","go('editlog')"],["Verify Data","viewReportHub('verify')"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function quitApp(){if(confirm("Quit Sheba Accounts Prime? Your data is saved on this PC.")){try{window.close()}catch(e){}toast("You can close this window now. Data is saved.")}}
 function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
@@ -240,16 +257,26 @@ function companyMenu(){openModal(`<h2>Company (K)</h2>
  <p class="muted">Open company: <b>${esc(company)}</b> • Each company has completely separate data.</p>`)}
 function dataMenu(){openModal(`<h2>Data (Y)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Backup Company Data</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();scheduledBackupModal()">Scheduled Backup</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();splitYearModal()">Split Data by Year (Export Year)</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewReportHub('verify')">Verify Data</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewModule('users')">Users &amp; Permissions</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();document.getElementById('restoreFile').click()">Restore Backup</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('utilities')">Demo Data / Clear Data</button></p>`)}
 function exchangeMenu(){openModal(`<h2>Exchange (Z)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('import')">Import Tally XML</button></p>
- <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportXML()">Export Tally XML</button></p>`)}
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportXML()">Export Tally XML</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportJSONExchange()">Export JSON (Masters + Vouchers)</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();document.getElementById('jsonImpFile').click()">Import JSON</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportExcelCSV()">Export Excel (CSV) — Day Book</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();document.getElementById('csvImpFile').click()">Import Excel (CSV) — Ledgers</button></p>`)}
 function exportMenu(){exchangeMenu()}
 function shareMenu(){openModal(`<h2>Share (M)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();window.print()">Print / Save as PDF</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportXML()">Export Tally XML (share file)</button></p>
- <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Download Backup (share file)</button></p>`)}
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Download Backup (share file)</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();emailDraft()">Email Draft (Report Summary)</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();invoiceSettingsModal()">Invoice Templates</button></p>`)}
 function helpModal(){openModal(`<h2>Help — Shortcuts (F1)</h2>
  <table><tr><th>Key</th><th>Action</th></tr>
  ${[["F2","Period / Date"],["F3","Company"],["F4–F9","Contra / Payment / Receipt / Journal / Sales / Purchase"],
@@ -282,28 +309,6 @@ function outstandingBills(){const bills={};
  return Object.values(bills).filter(b=>Math.abs(b.amount)>0.5).sort((a,b)=>(a.due||"9999")<(b.due||"9999")?-1:1)}
 
 /* ---------- dashboard ---------- */
-function viewDashboard(){const bal=ledgerBalances(period.from,period.to);let cashBank=0,recv=0,pay=0;
- for(const n in bal){const l=S.ledgers[n];if(!l)continue;const chain=groupChain(l.parent);
-  if(chain.includes("Cash-in-Hand")||chain.includes("Bank Accounts"))cashBank+=-bal[n];
-  if(chain.includes("Sundry Debtors"))recv+=-bal[n];
-  if(chain.includes("Sundry Creditors"))pay+=bal[n]}
- const profit=netProfit(period.from,period.to),bills=outstandingBills();
- const soon=bills.filter(b=>b.due&&b.due<=period.to).slice(0,6);
- const recent=[...S.vouchers].sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
- $("main").innerHTML=head("Smart Dashboard",company+" • "+period.from+" to "+period.to)+`
- <div class="grid">
- <div class="card"><div class="lbl">CASH &amp; BANK</div><div class="kpi">৳ ${fmt(cashBank)}</div></div>
- <div class="card"><div class="lbl">RECEIVABLE</div><div class="kpi">৳ ${fmt(recv)}</div><div class="muted">Sundry Debtors balance</div></div>
- <div class="card"><div class="lbl">PAYABLE</div><div class="kpi">৳ ${fmt(pay)}</div><div class="muted">Sundry Creditors balance</div></div>
- <div class="card"><div class="lbl">NET PROFIT (PERIOD)</div><div class="kpi" style="color:${profit>=0?"#15803d":"#b91c1c"}">৳ ${fmt(profit)}</div></div>
- </div>
- <div class="grid mt">
- <div class="card"><h2>Sales vs Collection</h2><canvas id="chart" width="640" height="240" style="width:100%"></canvas></div>
- <div class="card"><h2>Due Alerts</h2>${soon.length?soon.map(b=>`<p><span class="badge">Due</span> <b>${esc(b.ledger)}</b> — ${esc(b.name)}<br><span class="muted">Due ${esc(b.due)} • ৳ ${fmt(Math.abs(b.amount))} ${b.amount<0?"receivable":"payable"}</span></p>`).join(""):'<p class="muted">No overdue bill-wise dues in this period.</p>'}
- <button class="btn2" onclick="go('outstanding')">All Outstanding</button></div>
- </div>
- <div class="card mt"><h2>Recent Vouchers</h2>${voucherTable(recent)}</div>`;
- drawChart()}
 function drawChart(){const c=$("chart");if(!c)return;const x=c.getContext("2d");
  const months=[];let d=new Date(period.from.slice(0,7)+"-01");const end=new Date(period.to.slice(0,7)+"-01");
  while(d<=end&&months.length<24){months.push(d.toISOString().slice(0,7));d=new Date(d.getFullYear(),d.getMonth()+1,1)}
@@ -345,17 +350,18 @@ function viewVoucher(id){const v=findVoucher(id);if(!v)return;
  ${v.inventory&&v.inventory.length?`<h2 class="mt">Inventory</h2><table><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
  ${v.inventory.map(i=>`<tr><td>${esc(i.item)}</td><td class="r">${i.qty}</td><td class="r">${fmt(i.rate)}</td><td class="r">${fmt(Math.abs(i.amount))}</td></tr>`).join("")}</table>`:""}
  <p class="muted mt">${esc(v.narration||"")}</p>
- <p class="row"><button class="btn" onclick="voucherForm('${esc(v.type)}','${v.id}')">Edit</button>
+ <p class="row"><button class="btn" onclick="printInvoice('${v.id}')">${["Sales","Purchase"].includes(v.type)?"Print Invoice":"Print Voucher"}</button>
+ <button class="btn2" onclick="voucherForm('${esc(v.type)}','${v.id}')">Edit</button>
  <button class="btn-danger" onclick="deleteVoucher('${v.id}')">Delete</button>
  <button class="btn2" onclick="go('daybook')">Back to Day Book</button></p></div>`}
-function deleteVoucher(id){const v=findVoucher(id);if(!confirm("Delete this "+v.type+" voucher? This cannot be undone."))return;
+function deleteVoucher(id){if(!canDo("delete"))return alert("Your role does not allow deleting vouchers.");const v=findVoucher(id);if(!confirm("Delete this "+v.type+" voucher? This cannot be undone."))return;
  S.vouchers=S.vouchers.filter(x=>x.id!==id);audit("Delete Voucher",v.type+" "+(v.number||"")+" "+v.date);save();go("daybook")}
 /* ---------- voucher entry ---------- */
 let vf=null;
 function ledgerOptions(sel){return Object.keys(S.ledgers).sort().map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("")}
 function voucherForm(type,id){const v=id?findVoucher(id):null;
  vf={id:id||null,type:v?v.type:type,date:v?v.date:today(),number:v?v.number:"",party:v?v.party:"",narration:v?v.narration:"",
- lines:v?v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",bills:e.bills||[]}))
+ optional:!!(v&&v.optional),postDated:(v&&v.postDated)||"",reversal:(v&&v.reversal)||"",currency:(v&&v.currency)||"BDT",rate:(v&&v.rate)||1,vchTypeCustom:(v&&v.vchTypeCustom)||"",lines:v?v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",bills:e.bills||[]}))
  :[{ledger:"",dr:"",cr:""},{ledger:"",dr:"",cr:""}],inventory:v?v.inventory||[]:[]};
  renderVoucherForm()}
 function renderVoucherForm(){const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
@@ -373,18 +379,25 @@ function renderVoucherForm(){const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=
  <td><button class="btn2" onclick="vf.lines.splice(${i},1);renderVoucherForm()">✕</button></td></tr>`).join("")}
  <tr><th>Total</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th><th></th></tr></table>
  <p class="${Math.abs(dr-cr)<0.005&&dr>0?"ok":"warn"} mt">${dr>0&&Math.abs(dr-cr)<0.005?"Balanced":"Difference: ৳ "+fmt(Math.abs(dr-cr))+" — Debit and Credit must match."}</p>
+ <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+ <label>Custom Voucher Type<select class="inp" onchange="vf.vchTypeCustom=this.value"><option value="">Standard</option>${customVoucherTypes().map(t=>`<option ${vf.vchTypeCustom===t?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
+ <label>Currency<select class="inp" onchange="vf.currency=this.value">${["BDT","USD","EUR","GBP","INR","AED"].map(c=>`<option ${vf.currency===c?"selected":""}>${c}</option>`).join("")}</select></label>
+ <label>Exchange Rate (to BDT)<input type="number" step="0.0001" class="inp" value="${vf.rate}" onchange="vf.rate=this.value"></label>
+ <label>Post-Dated Date<input type="date" class="inp" value="${vf.postDated}" onchange="vf.postDated=this.value"></label>
+ <label>Reversal Date<input type="date" class="inp" value="${vf.reversal}" onchange="vf.reversal=this.value"></label>
+ <label style="align-self:end"><input type="checkbox" ${vf.optional?"checked":""} onchange="vf.optional=this.checked"> Optional Voucher</label></div>
  <label class="mt" style="display:block">Narration<textarea class="inp" rows="2" onchange="vf.narration=this.value">${esc(vf.narration)}</textarea></label>
  <p class="row mt"><button class="btn2" onclick="vf.lines.push({ledger:'',dr:'',cr:''});renderVoucherForm()">+ Add Line</button>
  <button class="btn" onclick="saveVoucher()">Save Voucher</button>
  <button class="btn2" onclick="go('gateway')">Cancel</button></p></div>`}
-function saveVoucher(){const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
+function saveVoucher(){if(!canDo("edit"))return alert("Your role is view-only.");const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0),cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
  if(!vf.date)return alert("Date is required.");if(dr<=0||Math.abs(dr-cr)>0.005)return alert("Voucher is not balanced.");
  const entries=vf.lines.filter(l=>l.ledger&&((+l.dr||0)>0||(+l.cr||0)>0))
   .map(l=>({ledger:l.ledger,amount:(+l.cr||0)-(+l.dr||0),bills:l.bills||[]}));
  if(entries.length<2)return alert("At least two ledger lines are needed.");
  for(const e of entries)if(!S.ledgers[e.ledger])S.ledgers[e.ledger]={name:e.ledger,parent:"Suspense A/c",opening:0};
  const data={type:vf.type,date:vf.date,number:vf.number||String(S.seq),party:vf.party||entries[0].ledger,
-  narration:vf.narration,entries,inventory:vf.inventory||[]};
+  narration:vf.narration,entries,inventory:vf.inventory||[],optional:!!vf.optional,postDated:vf.postDated||"",reversal:vf.reversal||"",currency:vf.currency||"BDT",rate:+vf.rate||1,vchTypeCustom:vf.vchTypeCustom||""};
  if(vf.id){Object.assign(findVoucher(vf.id),data);audit("Edit Voucher",data.type+" "+data.number)}
  else{data.id="v"+Date.now()+"-"+(S.seq++);S.vouchers.push(data);audit("Create Voucher",data.type+" "+data.number+" ৳"+fmt(dr))}
  save();go("daybook")}
@@ -762,23 +775,6 @@ function viewOutstanding(){const bills=outstandingBills();
  $("main").innerHTML=head("Outstanding / Due","Bill-wise, from imported allocations")+
  `<div class="grid"><div class="card"><h2>Receivable — ৳ ${fmt(recv.reduce((s,b)=>s-b.amount,0))}</h2>${tbl(recv)}</div>
  <div class="card"><h2>Payable — ৳ ${fmt(pay.reduce((s,b)=>s+b.amount,0))}</h2>${tbl(pay)}</div></div>`}
-function viewBankRec(){const bal=ledgerBalances(period.from,period.to);
- const banks=Object.keys(S.ledgers).filter(n=>{const c=groupChain(S.ledgers[n].parent);
-  return c.includes("Bank Accounts")||c.includes("Cash-in-Hand")});
- const unmatched=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to&&!v.cleared&&
-  v.entries.some(e=>banks.includes(e.ledger))).sort((a,b)=>a.date<b.date?-1:1);
- $("main").innerHTML=head("Bank Reconciliation","Tick cleared entries; unmatched stay listed")+
- `<div class="grid mb">${banks.map(n=>`<div class="card"><div class="lbl">${esc(n).toUpperCase()}</div><div class="kpi">৳ ${fmt(-(bal[n]||0))}</div></div>`).join("")||'<div class="card">No bank/cash ledgers yet.</div>'}</div>
- <div class="card"><h2>Unmatched Entries (${unmatched.length})</h2>
- ${unmatched.length?`<table><tr><th>Cleared</th><th>Date</th><th>Type</th><th>Party</th><th class="r">Amount</th></tr>
- ${unmatched.slice(0,500).map(v=>`<tr><td><input type="checkbox" onchange="toggleCleared('${v.id}',this.checked)"></td>
- <td>${v.date}</td><td>${esc(v.type)}</td><td>${esc(v.party||"")}</td>
- <td class="r">${fmt(v.entries.filter(e=>banks.includes(e.ledger)).reduce((s,e)=>s-e.amount,0))}</td></tr>`).join("")}</table>`
- :'<p class="muted">All bank entries in period are cleared. Bank statement auto-matching comes in v2.</p>'}</div>`}
-function toggleCleared(id,on){const v=findVoucher(id);if(v){v.cleared=on;save();setTimeout(()=>go("bankrec"),200)}}
-function viewAudit(){$("main").innerHTML=head("Audit Log","Latest changes in this company")+`<div class="card">
- <table><tr><th>Time</th><th>Action</th><th>Detail</th></tr>
- ${S.audit.slice(0,300).map(a=>`<tr><td>${esc(a.at.replace("T"," ").slice(0,19))}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join("")}</table></div>`}
 
 /* ---------- Tally XML import (chunked, UTF-8 / UTF-16) ---------- */
 function viewImport(){$("main").innerHTML=head("Import Tally XML","Masters and Vouchers files for "+company+" — select one or many .xml files")+
@@ -876,6 +872,15 @@ function viewUtilities(){$("main").innerHTML=head("Utilities","Backup, restore a
  <button class="btn2" onclick="document.getElementById('restoreFile').click()">Restore from Backup</button></div>
  <div class="card"><h2>Export Tally XML</h2><p class="muted">Vouchers of current period, importable back into Tally.</p>
  <button class="btn2" onclick="exportXML()">Export Period Vouchers</button></div>
+ <div class="card"><h2>Scheduled Backup</h2><p class="muted" id="schedInfo"></p>
+ <button class="btn2" onclick="scheduledBackupModal()">Set Schedule</button></div>
+ <div class="card"><h2>JSON Exchange</h2><p class="muted">Export / import masters and vouchers as JSON.</p>
+ <p class="row"><button class="btn2" onclick="exportJSONExchange()">Export JSON</button>
+ <button class="btn2" onclick="document.getElementById('jsonImpFile').click()">Import JSON</button></p></div>
+ <div class="card"><h2>Invoice Templates</h2><p class="muted">Template, logo, watermark and font for invoice print.</p>
+ <button class="btn2" onclick="invoiceSettingsModal()">Open Templates</button></div>
+ <div class="card"><h2>All Features</h2><p class="muted">Cost centres, budgets, orders, batches, users and more.</p>
+ <button class="btn2" onclick="featuresMenu()">Open Feature List</button></div>
  <div class="card"><h2>Demo Data</h2><p class="muted">Try the software with sample data before importing real data.</p>
  <p class="row"><button class="btn2" onclick="loadDemo()">Load Demo</button>
  <button class="btn-danger" onclick="clearData()">Clear All Data</button></p></div>
@@ -883,13 +888,14 @@ function viewUtilities(){$("main").innerHTML=head("Utilities","Backup, restore a
 function download(name,content,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-function backupJSON(){download(company.replace(/\s+/g,"-")+"-Backup-"+today()+".json",
+function backupJSON(){ensureSettings();S.settings.backup.last=new Date().toISOString();
+ download(company.replace(/\s+/g,"-")+"-Backup-"+today()+".json",
  JSON.stringify({app:"Sheba Accounts Prime",company,exportedAt:new Date().toISOString(),state:S}),"application/json");
- audit("Backup",company);save()}
+ audit("Backup",company);save();toast("Backup downloaded. Keep it in a safe place.")}
 async function restoreJSON(input){const f=input.files[0];if(!f)return;
  try{const data=JSON.parse(await f.text());if(!data.state||!data.state.ledgers)throw new Error("bad file");
   if(!confirm("Restore will replace current "+company+" data. Continue?"))return;
-  S=Object.assign(blankState(),data.state);audit("Restore",f.name);save();go("gateway");alert("Restore complete.")}
+  S=Object.assign(blankState(),data.state);ensureSettings();audit("Restore",f.name);save();go("gateway");alert("Restore complete.")}
  catch(e){alert("Could not restore: "+e.message)}input.value=""}
 function xmlEsc(s){return esc(s)}
 function exportXML(){const list=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to);
@@ -926,6 +932,442 @@ function loadDemo(){if(S.vouchers.length&&!confirm("Load demo data? Current data
  audit("Load Demo","Sample data");save();go("dashboard")}
 function clearData(){if(!confirm("Clear ALL "+company+" data? This cannot be undone. Take a backup first."))return;
  S=blankState();audit("Clear Data",company);save();go("gateway")}
+/* ================= v2.0 — latest TallyPrime applicable features ================= */
+function ensureSettings(){if(!S.settings)S.settings={};const d={tiles:{sales:1,purchase:1,cashflow:1,receivable:1,payable:1,stock:1,profit:1,cashbank:1},
+ invoice:{template:"classic",logo:"",watermark:"",font:"Segoe UI"},backup:{schedule:"off",last:""},tryDismissed:false,used:{},currentUser:"Admin"};
+ for(const k in d)if(S.settings[k]===undefined)S.settings[k]=d[k];
+ if(!S.bankLines)S.bankLines=[];if(!S.modules)S.modules={};return S.settings}
+function markUsed(f){ensureSettings();S.settings.used[f]=1}
+function canDo(action){ensureSettings();const users=(S.modules.users||[]);const u=users.find(x=>x.name===S.settings.currentUser);
+ if(!u)return true;if(u.role==="Admin")return true;if(u.role==="Viewer")return action==="view";
+ if(u.role==="Data Entry")return action!=="delete";return true}
+function customVoucherTypes(){return (S.modules.voucherTypes||[]).map(x=>x.name)}
+function backupStatusText(){ensureSettings();const b=S.settings.backup;
+ return "Backup: "+(b.schedule==="off"?"manual":b.schedule)+" • Last backup: "+(b.last?b.last.replace("T"," ").slice(0,16):"never")}
+function tryNowTile(){ensureSettings();if(S.settings.tryDismissed)return"";
+ const opts=[["dashboard","Graphical Dashboard tiles","go('dashboard')"],["bankimport","Bank statement auto-reconciliation","go('bankrec')"],
+  ["invoice","Invoice templates with logo & watermark","invoiceSettingsModal()"],["smartfind","SmartFind search (Alt+F)","openSmartFind()"],
+  ["schedule","Scheduled backup","scheduledBackupModal()"],["features","All features: budgets, orders, batches, users","featuresMenu()"]];
+ const next=opts.find(o=>!S.settings.used[o[0]]);if(!next)return"";
+ return `<div class="trytile"><b>Try Now</b> — ${next[1]} <button class="btn2" style="margin-left:8px" onclick="markUsed('${next[0]}');save();${next[2]}">Try</button>
+ <button class="btn2" onclick="S.settings.tryDismissed=true;save();go('gateway')">Dismiss</button></div>`}
+/* ---------- Graphical Dashboard with configurable tiles ---------- */
+let dashRange=null;
+function dashTotals(from,to){const mv=periodMovement(from,to),bal=ledgerBalances("0000-01-01",to);
+ let sales=0,purchase=0,receipt=0,payment=0,recv=0,pay=0,cashBank=0;
+ for(const v of S.vouchers){if(v.date<from||v.date>to||v.optional)continue;
+  const dr=v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
+  if(v.type==="Sales")sales+=dr;if(v.type==="Purchase")purchase+=dr;
+  if(v.type==="Receipt")receipt+=dr;if(v.type==="Payment")payment+=dr}
+ for(const n in bal){const l=S.ledgers[n];if(!l)continue;const c=groupChain(l.parent);
+  if(c.includes("Sundry Debtors"))recv+=-bal[n];if(c.includes("Sundry Creditors"))pay+=bal[n];
+  if(c.includes("Cash-in-Hand")||c.includes("Bank Accounts"))cashBank+=-bal[n]}
+ let stockQty=0,stockVal=0;const items={};
+ for(const n in S.stock)items[n]={qty:+S.stock[n].openingQty||0,value:Math.abs(+S.stock[n].openingValue||0)};
+ for(const v of S.vouchers){if(v.date>to)continue;for(const i of(v.inventory||[])){
+  if(!items[i.item])items[i.item]={qty:0,value:0};const sg=invDir(v,i);
+  items[i.item].qty+=sg*Math.abs(+i.qty||0);items[i.item].value+=sg*Math.abs(+i.amount||0)}}
+ for(const n in items){stockQty+=items[n].qty;stockVal+=items[n].value}
+ return{sales,purchase,receipt,payment,cashflow:receipt-payment,recv,pay,cashBank,stockQty,stockVal,profit:netProfit(from,to)}}
+function viewDashboard(){ensureSettings();markUsed("dashboard");
+ if(!dashRange)dashRange={from:period.from,to:period.to};
+ const t=dashTotals(dashRange.from,dashRange.to),tiles=S.settings.tiles;
+ const max=Math.max(1,t.sales,t.purchase,Math.abs(t.cashflow),t.recv,t.pay,t.stockVal,Math.abs(t.profit),Math.abs(t.cashBank));
+ const tile=(key,label,val,sub,fn)=>tiles[key]?`<div class="tile"><div class="lbl">${label}</div><div class="v">৳ ${fmt(val)}</div>
+  <div class="sub2">${sub}</div><div class="bar"><i style="width:${Math.min(100,Math.abs(val)/max*100)}%"></i></div>
+  ${fn?`<button class="btn2 mt" onclick="${fn}">Open</button>`:""}</div>`:"";
+ const bills=outstandingBills(),soon=bills.filter(b=>b.due&&b.due<=dashRange.to).slice(0,6);
+ const recent=[...S.vouchers].sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
+ $("main").innerHTML=head("Dashboard",company+" • "+dashRange.from+" to "+dashRange.to)+`
+ <div class="filterbar noprint mb"><label>FROM<input type="date" class="inp" value="${dashRange.from}" onchange="dashRange.from=this.value;go('dashboard')"></label>
+ <label>TO<input type="date" class="inp" value="${dashRange.to}" onchange="dashRange.to=this.value;go('dashboard')"></label>
+ <button class="btn2" onclick="dashPreset('month')">This Month</button><button class="btn2" onclick="dashPreset('quarter')">Quarter</button>
+ <button class="btn2" onclick="dashPreset('year')">Year</button><button class="btn2" onclick="dashPreset('period')">Current Period</button>
+ <button class="btn" onclick="dashConfig()">Configure Tiles</button></div>
+ <div class="tiles">
+ ${tile("sales","SALES",t.sales,"Sales vouchers in period","viewReportHub('salesreg')")}
+ ${tile("purchase","PURCHASE",t.purchase,"Purchase vouchers in period","viewReportHub('purchasereg')")}
+ ${tile("cashflow","CASH FLOW",t.cashflow,"Receipts ৳ "+fmt(t.receipt)+" − Payments ৳ "+fmt(t.payment),"viewReportHub('cashflow')")}
+ ${tile("cashbank","CASH & BANK",t.cashBank,"Closing balance","viewReportHub('cashbank')")}
+ ${tile("receivable","RECEIVABLES",t.recv,"Sundry Debtors","go('outstanding')")}
+ ${tile("payable","PAYABLES",t.pay,"Sundry Creditors","go('outstanding')")}
+ ${tile("stock","STOCK VALUE",t.stockVal,fmt(t.stockQty)+" qty in stock","go('stock')")}
+ ${tile("profit","NET PROFIT",t.profit,"Income − expenses in period","go('pl')")}
+ </div>
+ <div class="grid mt"><div class="card"><h2>Sales vs Collection</h2><canvas id="chart" width="640" height="240" style="width:100%"></canvas></div>
+ <div class="card"><h2>Due Alerts</h2>${soon.length?soon.map(b=>`<p><span class="badge">Due</span> <b>${esc(b.ledger)}</b> — ${esc(b.name)}<br><span class="muted">Due ${esc(b.due)} • ৳ ${fmt(Math.abs(b.amount))}</span></p>`).join(""):'<p class="muted">No overdue bill-wise dues.</p>'}
+ <button class="btn2" onclick="go('outstanding')">All Outstanding</button></div></div>
+ <div class="card mt"><h2>Recent Vouchers</h2>${voucherTable(recent)}</div>`;
+ drawChart()}
+function dashPreset(k){const d=new Date(),y=d.getFullYear(),m=d.getMonth();
+ if(k==="month")dashRange={from:new Date(y,m,1).toISOString().slice(0,10),to:today()};
+ if(k==="quarter")dashRange={from:new Date(y,m-2,1).toISOString().slice(0,10),to:today()};
+ if(k==="year")dashRange={from:y+"-01-01",to:y+"-12-31"};
+ if(k==="period")dashRange={from:period.from,to:period.to};go("dashboard")}
+function dashConfig(){ensureSettings();const labels={sales:"Sales",purchase:"Purchase",cashflow:"Cash Flow",cashbank:"Cash & Bank",receivable:"Receivables",payable:"Payables",stock:"Stock Value",profit:"Net Profit"};
+ openModal(`<h2>Configure Dashboard Tiles</h2>${Object.keys(labels).map(k=>`<p><label><input type="checkbox" ${S.settings.tiles[k]?"checked":""}
+  onchange="S.settings.tiles['${k}']=this.checked?1:0;save()"> ${labels[k]}</label></p>`).join("")}
+ <p class="row mt"><button class="btn" onclick="closeModal();go('dashboard')">Apply</button></p>`)}
+/* ---------- SmartFind ---------- */
+function smartFindResults(q){q=(q||"").trim().toLowerCase();if(!q)return{reports:[],ledgers:[],items:[],vouchers:[]};
+ const reports=[["Dashboard","go('dashboard')"],["Day Book","go('daybook')"],["Trial Balance","go('trial')"],["Balance Sheet","go('bs')"],
+ ["Profit & Loss","go('pl')"],["Stock Summary","go('stock')"],["Banking Activities","go('bankrec')"],["Outstanding","go('outstanding')"],
+ ["Ageing","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Edit Log","go('editlog')"],["Ratio Analysis","go('ratio')"]]
+ .filter(r=>r[0].toLowerCase().includes(q));
+ const ledgers=Object.keys(S.ledgers).filter(n=>n.toLowerCase().includes(q)).slice(0,15);
+ const items=stockItemNames().filter(n=>n.toLowerCase().includes(q)).slice(0,10);
+ const vouchers=S.vouchers.filter(v=>(v.party+" "+v.type+" "+v.number+" "+(v.narration||"")+" "+
+  v.entries.map(e=>e.ledger).join(" ")+" "+(v.inventory||[]).map(i=>i.item).join(" ")).toLowerCase().includes(q))
+  .sort((a,b)=>a.date<b.date?1:-1).slice(0,15);
+ return{reports,ledgers,items,vouchers}}
+function openSmartFind(q){markUsed("smartfind");openModal(`<h2>SmartFind — ${esc(company)}</h2>
+ <input id="sfQ" class="inp" placeholder="Search masters, transactions, narration, item…" value="${esc(q||"")}" oninput="smartFindRender(this.value)">
+ <div id="sfR" class="mt"></div><p class="muted">Search is scoped to the open company only. Alt+F anywhere.</p>`);
+ setTimeout(()=>{const e=$("sfQ");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},40);smartFindRender(q||"")}
+function smartFindRender(q){const r=smartFindResults(q),el=$("sfR");if(!el)return;
+ const sec=(t,rows)=>rows.length?`<h2 class="mt">${t}</h2>`+rows.join(""):"";
+ el.innerHTML=(q.trim()?"":'<p class="muted">Type to search ledgers, stock items, vouchers and reports.</p>')+
+ sec("Reports",r.reports.map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`))+
+ sec("Ledgers",r.ledgers.map(n=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();ledgerStatement('${jsArg(n)}')">${esc(n)} <span class="muted">${esc(S.ledgers[n].parent||"")}</span></button></p>`))+
+ sec("Stock Items",r.items.map(n=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewStockAnalysis('${jsArg(n)}')">${esc(n)}</button></p>`))+
+ sec("Vouchers",r.vouchers.map(v=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewVoucher('${v.id}')">${v.date} ${esc(v.type)} ${esc(v.number||"")} — ${esc(v.party||"")} <span class="muted">${esc((v.narration||"").slice(0,60))}</span></button></p>`))+
+ ((q.trim()&&!r.reports.length&&!r.ledgers.length&&!r.items.length&&!r.vouchers.length)?'<p class="warn">Nothing found in '+esc(company)+'.</p>':"")}
+/* ---------- Invoice templates ---------- */
+function invoiceSettingsModal(){ensureSettings();markUsed("invoice");const inv=S.settings.invoice;
+ openModal(`<h2>Invoice Templates</h2>
+ <label>Template<select id="invTpl" class="inp">${[["classic","Classic"],["modern","Modern"],["compact","Compact"]].map(x=>`<option value="${x[0]}" ${inv.template===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
+ <label class="mt" style="display:block">Watermark Text<input id="invWm" class="inp" value="${esc(inv.watermark)}" placeholder="${esc(company)}"></label>
+ <label class="mt" style="display:block">Font<select id="invFont" class="inp">${["Segoe UI","Arial","Georgia","Verdana","Tahoma"].map(f=>`<option ${inv.font===f?"selected":""}>${f}</option>`).join("")}</select></label>
+ <label class="mt" style="display:block">Company Logo (image, stored on this PC)<input type="file" accept="image/*" class="inp" onchange="invoiceLogo(this)"></label>
+ ${inv.logo?`<p class="mt"><img src="${inv.logo}" style="max-height:64px"> <button class="btn2" onclick="S.settings.invoice.logo='';save();invoiceSettingsModal()">Remove Logo</button></p>`:""}
+ <p class="row mt"><button class="btn" onclick="saveInvoiceSettings()">Save Template</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>
+ <p class="muted">Applies to Sales / Purchase voucher Print Invoice.</p>`)}
+function invoiceLogo(input){const f=input.files[0];if(!f)return;if(f.size>600000)return alert("Logo is too large. Please use an image under 600 KB.");
+ const r=new FileReader();r.onload=()=>{S.settings.invoice.logo=r.result;save();invoiceSettingsModal()};r.readAsDataURL(f)}
+function saveInvoiceSettings(){const inv=S.settings.invoice;inv.template=$("invTpl").value;inv.watermark=$("invWm").value;inv.font=$("invFont").value;
+ audit("Invoice Template",inv.template);save();closeModal();toast("Invoice template saved.")}
+function printInvoice(id){ensureSettings();const v=findVoucher(id);if(!v)return;const inv=S.settings.invoice;
+ const total=v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
+ const lines=(v.inventory&&v.inventory.length)?v.inventory.map(i=>`<tr><td>${esc(i.item)}</td><td class="r">${fmt(i.qty)}</td><td class="r">${fmt(i.rate)}</td><td class="r">${fmt(Math.abs(i.amount))}</td></tr>`).join("")
+  :v.entries.map(e=>`<tr><td>${esc(e.ledger)}</td><td class="r"></td><td class="r"></td><td class="r">${fmt(Math.abs(e.amount))}</td></tr>`).join("");
+ $("main").innerHTML=`<div class="noprint mb row"><button class="btn" onclick="window.print()">Print</button>
+ <button class="btn2" onclick="invoiceSettingsModal()">Change Template</button>
+ <button class="btn2" onclick="viewVoucher('${v.id}')">Back to Voucher</button></div>
+ <div class="invoice ${inv.template}" style="font-family:${esc(inv.font)},Arial,sans-serif">
+ <div class="wm">${esc(inv.watermark||company)}</div>
+ <div style="display:flex;justify-content:space-between;align-items:start">
+ <div>${inv.logo?`<img src="${inv.logo}" style="max-height:72px"><br>`:""}<div style="font-size:24px;font-weight:800;color:#0b3d66">${esc(company)}</div>
+ <div class="muted">${v.type} Invoice</div></div>
+ <div style="text-align:right"><b>Invoice No:</b> ${esc(v.number||"")}<br><b>Date:</b> ${v.date}<br><b>Currency:</b> ${esc(v.currency||"BDT")}</div></div>
+ <p class="mt"><b>Party:</b> ${esc(v.party||"")}</p>
+ <table><tr><th>Particulars</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>${lines}
+ <tfoot><tr><th colspan="3">Total</th><th class="r">৳ ${fmt(total)}</th></tr></tfoot></table>
+ ${v.narration?`<p class="mt"><b>Narration:</b> ${esc(v.narration)}</p>`:""}
+ <p style="margin-top:56px" class="muted">Authorised Signature ______________________</p></div>`}
+/* ---------- Banking: statement import + auto-reconciliation ---------- */
+function bankLedgers(){return Object.keys(S.ledgers).filter(n=>{const c=groupChain(S.ledgers[n].parent);
+ return c.includes("Bank Accounts")||c.includes("Cash-in-Hand")})}
+function parseBankDate(s){s=String(s||"").trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+ if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+ m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return y+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")}
+ const d=new Date(s);return isNaN(d)?"":d.toISOString().slice(0,10)}
+function splitCSVLine(line){const out=[];let cur="",q=false;
+ for(let i=0;i<line.length;i++){const c=line[i];
+  if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+  else if(c==='"')q=true;else if(c===","||c===";"||c==="\t"){out.push(cur.trim());cur=""}else cur+=c}
+ out.push(cur.trim());return out}
+function parseBankCSV(text,bankLedger){const rows=text.split(/\r?\n/).filter(r=>r.trim());if(!rows.length)return[];
+ let hi=rows.findIndex(r=>/date/i.test(r)&&/(amount|debit|credit|deposit|withdraw)/i.test(r));if(hi<0)hi=0;
+ const head=splitCSVLine(rows[hi]).map(h=>h.toLowerCase());
+ const col=(names)=>head.findIndex(h=>names.some(n=>h.includes(n)));
+ const ci={date:col(["date"]),desc:col(["description","narration","particular","details","remarks"]),
+  debit:col(["debit","withdraw","payment"]),credit:col(["credit","deposit","receipt"]),amount:col(["amount"]),bal:col(["balance"])};
+ const out=[];
+ for(let i=hi+1;i<rows.length;i++){const c=splitCSVLine(rows[i]);const date=parseBankDate(c[ci.date>=0?ci.date:0]);if(!date)continue;
+  let amt=0;const numAt=j=>j>=0?num(c[j]):0;
+  if(ci.credit>=0||ci.debit>=0)amt=Math.abs(numAt(ci.credit))-Math.abs(numAt(ci.debit));
+  else amt=numAt(ci.amount>=0?ci.amount:2);
+  if(!amt)continue;
+  out.push({id:"bl-"+Date.now()+"-"+i,date,desc:ci.desc>=0?c[ci.desc]:"",amount:amt,bankLedger,status:"unmatched",matchedVoucherId:""})}
+ return out}
+function bankMatchCandidates(line){const banks=bankLedgers();const out=[];
+ for(const v of S.vouchers){if(v.cleared)continue;
+  for(const e of v.entries){if(e.ledger!==line.bankLedger&&!banks.includes(e.ledger))continue;
+   const vAmt=-e.amount; /* debit entry = money into bank */
+   const diff=Math.abs(vAmt-line.amount),days=Math.abs((new Date(v.date)-new Date(line.date))/864e5);
+   if(diff<0.01&&days<=3)out.push({v,kind:"exact",days,diff});
+   else if(diff<0.01&&days<=31)out.push({v,kind:"potential",days,diff});
+   else if(diff>0&&diff<=Math.max(50,Math.abs(line.amount)*0.02)&&days<=7&&
+    (line.desc||"").toLowerCase().includes((v.party||"###").toLowerCase().slice(0,6)))out.push({v,kind:"potential",days,diff})}}
+ return out.sort((a,b)=>(a.kind===b.kind?a.days-b.days:a.kind==="exact"?-1:1)).slice(0,3)}
+function viewBankRec(){ensureSettings();const bal=ledgerBalances("0000-01-01",period.to),banks=bankLedgers();
+ const lines=S.bankLines||[],matched=lines.filter(l=>l.status==="matched"),un=lines.filter(l=>l.status!=="matched");
+ const dep=lines.filter(l=>l.amount>0).reduce((s,l)=>s+l.amount,0),wd=lines.filter(l=>l.amount<0).reduce((s,l)=>s-l.amount,0);
+ const unmatchedV=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to&&!v.cleared&&
+  v.entries.some(e=>banks.includes(e.ledger))).sort((a,b)=>a.date<b.date?-1:1);
+ $("main").innerHTML=head("Banking Activities","Statement import, auto-reconciliation and cheque register")+
+ `<div class="tiles mb">${banks.map(n=>`<div class="tile"><div class="lbl">${esc(n).toUpperCase()}</div><div class="v">৳ ${fmt(-(bal[n]||0))}</div></div>`).join("")||'<div class="tile">No bank/cash ledgers yet.</div>'}
+ <div class="tile"><div class="lbl">STATEMENT DEPOSITS</div><div class="v">৳ ${fmt(dep)}</div><div class="sub2">${lines.length} statement lines</div></div>
+ <div class="tile"><div class="lbl">STATEMENT WITHDRAWALS</div><div class="v">৳ ${fmt(wd)}</div></div>
+ <div class="tile"><div class="lbl">MATCHED / UNMATCHED</div><div class="v">${matched.length} / ${un.length}</div></div></div>
+ <div class="card mb"><h2>Import Bank Statement (CSV)</h2>
+ <p class="muted">CSV columns: Date, Description, Debit, Credit (or Amount). Excel file: Save As CSV first, then import.</p>
+ <div class="row"><select id="bankSel" class="inp" style="width:260px">${banks.map(n=>`<option>${esc(n)}</option>`).join("")}</select>
+ <input type="file" id="bankFile" accept=".csv,.txt" class="inp" style="width:280px">
+ <button class="btn" onclick="importBankStatement()">Import Statement</button>
+ <button class="btn2" onclick="autoMatchBank()">Auto-Match Exact</button>
+ <button class="btn2" onclick="viewModule('cheques')">Cheque Register</button>
+ <button class="btn2" onclick="depositSlip()">Deposit Slip</button></div>
+ <label class="mt" style="display:block">Or paste statement rows<textarea id="bankPaste" class="inp" rows="3" placeholder="Date,Description,Debit,Credit"></textarea></label>
+ <div id="bankMsg" class="mt"></div></div>
+ <div class="card mb"><h2>Unmatched Statement Lines (${un.length})</h2>
+ ${un.length?`<div class="tblwrap"><table><tr><th>Date</th><th>Description</th><th>Bank</th><th class="r">Amount</th><th>Suggested Match</th><th>Action</th></tr>
+ ${un.slice(0,300).map(l=>{const c=bankMatchCandidates(l)[0];
+  return `<tr><td>${l.date}</td><td>${esc(l.desc)}</td><td>${esc(l.bankLedger)}</td><td class="r">${fmt(l.amount)}</td>
+  <td>${c?`<span class="badge">${c.kind}</span> ${c.v.date} ${esc(c.v.type)} ${esc(c.v.party||"")} (${c.days} days)`:'<span class="muted">No suggestion</span>'}</td>
+  <td class="row">${c?`<button class="btn2" onclick="acceptBankMatch('${l.id}','${c.v.id}')">Accept Match</button>`:""}
+  <button class="btn2" onclick="createVoucherFromBank('${l.id}')">Create Voucher</button></td></tr>`}).join("")}</table></div>`
+ :'<p class="muted">No unmatched statement lines. Import a statement above.</p>'}</div>
+ <div class="card"><h2>Unmatched Book Entries (${unmatchedV.length})</h2>
+ ${unmatchedV.length?`<table><tr><th>Cleared</th><th>Date</th><th>Type</th><th>Party</th><th class="r">Amount</th></tr>
+ ${unmatchedV.slice(0,300).map(v=>`<tr><td><input type="checkbox" onchange="toggleCleared('${v.id}',this.checked)"></td>
+ <td>${v.date}</td><td>${esc(v.type)}</td><td>${esc(v.party||"")}</td>
+ <td class="r">${fmt(v.entries.filter(e=>banks.includes(e.ledger)).reduce((s,e)=>s-e.amount,0))}</td></tr>`).join("")}</table>`
+ :'<p class="muted">All bank entries in period are cleared.</p>'}</div>`}
+function toggleCleared(id,on){const v=findVoucher(id);if(v){v.cleared=on;save();setTimeout(()=>go("bankrec"),200)}}
+async function importBankStatement(){markUsed("bankimport");const bank=$("bankSel").value;
+ if(!bank)return alert("Create/select a bank ledger first.");
+ let text=$("bankPaste").value.trim();const f=$("bankFile").files[0];
+ if(f)text=await f.text();if(!text)return alert("Select a CSV file or paste statement rows.");
+ const lines=parseBankCSV(text,bank);
+ const seen=new Set((S.bankLines||[]).map(l=>[l.date,l.desc,l.amount,l.bankLedger].join("|")));
+ let added=0;for(const l of lines){const k=[l.date,l.desc,l.amount,l.bankLedger].join("|");
+  if(!seen.has(k)){S.bankLines.push(l);seen.add(k);added++}}
+ audit("Import Bank Statement",added+" lines "+bank);save();go("bankrec");
+ setTimeout(()=>toast(added+" statement lines imported. Use Auto-Match Exact."),100)}
+function autoMatchBank(){let n=0;for(const l of S.bankLines){if(l.status==="matched")continue;
+  const c=bankMatchCandidates(l).find(x=>x.kind==="exact");
+  if(c){l.status="matched";l.matchedVoucherId=c.v.id;c.v.cleared=true;n++}}
+ audit("Bank Auto-Match",n+" exact matches");save();go("bankrec");setTimeout(()=>toast(n+" exact matches done."),100)}
+function acceptBankMatch(lineId,voucherId){const l=S.bankLines.find(x=>x.id===lineId),v=findVoucher(voucherId);
+ if(l&&v){l.status="matched";l.matchedVoucherId=voucherId;v.cleared=true;audit("Bank Match",l.date+" "+fmt(l.amount));save();go("bankrec")}}
+function createVoucherFromBank(lineId){const l=S.bankLines.find(x=>x.id===lineId);if(!l)return;
+ openModal(`<h2>Create Voucher from Bank Line</h2><p>${l.date} • ${esc(l.desc)} • <b>৳ ${fmt(Math.abs(l.amount))}</b> ${l.amount>0?"(deposit)":"(withdrawal)"}</p>
+ <label>Counter Ledger<select id="bankCounter" class="inp">${ledgerOptions("")}</select></label>
+ <p class="row mt"><button class="btn" onclick="saveVoucherFromBank('${l.id}')">Create ${l.amount>0?"Receipt":"Payment"}</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+function saveVoucherFromBank(lineId){const l=S.bankLines.find(x=>x.id===lineId),counter=$("bankCounter").value;
+ if(!counter)return alert("Select counter ledger.");const amt=Math.abs(l.amount);
+ const entries=l.amount>0?[{ledger:l.bankLedger,amount:-amt,bills:[]},{ledger:counter,amount:amt,bills:[]}]
+  :[{ledger:counter,amount:-amt,bills:[]},{ledger:l.bankLedger,amount:amt,bills:[]}];
+ const v={id:"v"+Date.now()+"-"+(S.seq++),date:l.date,type:l.amount>0?"Receipt":"Payment",number:String(S.seq),
+  party:counter,narration:l.desc,entries,inventory:[],cleared:true};
+ S.vouchers.push(v);l.status="matched";l.matchedVoucherId=v.id;
+ audit("Create Voucher from Bank",v.type+" "+fmt(amt));save();closeModal();go("bankrec");toast("Voucher created and matched.")}
+function depositSlip(){const banks=bankLedgers();
+ openModal(`<h2>Deposit Slip</h2><label>Bank<select id="dsBank" class="inp">${banks.map(n=>`<option>${esc(n)}</option>`).join("")}</select></label>
+ <label class="mt" style="display:block">Amount<input id="dsAmt" type="number" class="inp"></label>
+ <label class="mt" style="display:block">Deposited By<input id="dsBy" class="inp"></label>
+ <p class="row mt"><button class="btn" onclick="printDepositSlip()">Print Slip</button><button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+function printDepositSlip(){const b=$("dsBank").value,a=+$("dsAmt").value||0,by=$("dsBy").value;closeModal();
+ $("main").innerHTML=`<div class="noprint mb"><button class="btn" onclick="window.print()">Print</button> <button class="btn2" onclick="go('bankrec')">Back</button></div>
+ <div class="invoice"><h1>Deposit Slip</h1><p><b>Company:</b> ${esc(company)}</p><p><b>Bank:</b> ${esc(b)}</p>
+ <p><b>Date:</b> ${today()}</p><p><b>Amount:</b> ৳ ${fmt(a)}</p><p><b>Deposited By:</b> ${esc(by)}</p>
+ <p style="margin-top:50px" class="muted">Signature ______________________</p></div>`}
+/* ---------- Edit Log ---------- */
+let editLogFilter="";
+function viewAudit(){const counts={};for(const a of S.audit){const k=/delete/i.test(a.action)?"Deleted":/alter|edit/i.test(a.action)?"Altered":/create/i.test(a.action)?"Created":"Other";
+  counts[k]=(counts[k]||0)+1}
+ const list=S.audit.filter(a=>!editLogFilter||a.action.toLowerCase().includes(editLogFilter.toLowerCase()));
+ $("main").innerHTML=head("Edit Log","Created / altered / deleted summary for "+company)+
+ `<div class="tiles mb">${["Created","Altered","Deleted","Other"].map(k=>`<div class="tile"><div class="lbl">${k.toUpperCase()}</div><div class="v">${counts[k]||0}</div></div>`).join("")}</div>
+ <div class="card"><div class="filterbar noprint mb"><label>FILTER<input class="inp" style="width:260px" placeholder="voucher, ledger, import…" value="${esc(editLogFilter)}"
+  oninput="editLogFilter=this.value;clearTimeout(window._elf);window._elf=setTimeout(()=>go('editlog'),300)"></label>
+ <span class="muted">${list.length} entries</span></div>
+ <div class="tblwrap"><table><tr><th>Time</th><th>Action</th><th>Detail</th></tr>
+ ${list.slice(0,500).map(a=>`<tr><td>${esc(a.at.replace("T"," ").slice(0,19))}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join("")}</table></div></div>`}
+/* ---------- Scheduled backup / split / verify ---------- */
+function scheduledBackupModal(){ensureSettings();markUsed("schedule");const b=S.settings.backup;
+ openModal(`<h2>Scheduled Backup</h2><p class="muted">${backupStatusText()}</p>
+ <label>Schedule<select id="bkSched" class="inp">${[["off","Off (manual)"],["daily","Daily"],["weekly","Weekly"]].map(x=>`<option value="${x[0]}" ${b.schedule===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
+ <p class="muted mt">When due, the software will prompt you to download the backup file. Keep backups in a safe folder / pen drive. Cloud backup needs an account, so it is not faked here.</p>
+ <p class="row mt"><button class="btn" onclick="S.settings.backup.schedule=$('bkSched').value;save();closeModal();toast('Backup schedule saved.');go(view)">Save Schedule</button>
+ <button class="btn2" onclick="closeModal();backupJSON()">Backup Now</button></p>`)}
+function checkScheduledBackup(){ensureSettings();const b=S.settings.backup;if(b.schedule==="off")return;
+ const last=b.last?new Date(b.last):null,days=last?(Date.now()-last)/864e5:999;
+ if((b.schedule==="daily"&&days>=1)||(b.schedule==="weekly"&&days>=7))
+  openModal(`<h2>Scheduled Backup Due</h2><p>Your ${b.schedule} backup is due. Last backup: ${b.last?b.last.replace("T"," ").slice(0,16):"never"}.</p>
+  <p class="row mt"><button class="btn" onclick="closeModal();backupJSON()">Download Backup Now</button>
+  <button class="btn2" onclick="closeModal()">Later</button></p>`)}
+function splitYearModal(){const years=[...new Set(S.vouchers.map(v=>v.date.slice(0,4)))].sort();
+ openModal(`<h2>Split Data by Year</h2><p class="muted">Download one year's vouchers as JSON. Current data is not deleted.</p>
+ ${years.map(y=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="exportYearJSON('${y}')">${y} — ${S.vouchers.filter(v=>v.date.startsWith(y)).length.toLocaleString()} vouchers</button></p>`).join("")||'<p class="muted">No vouchers yet.</p>'}`)}
+function exportYearJSON(y){download(company.replace(/\s+/g,"-")+"-"+y+".json",
+ JSON.stringify({app:"Sheba Accounts Prime",company,year:y,ledgers:S.ledgers,groups:S.groups,stock:S.stock,
+ vouchers:S.vouchers.filter(v=>v.date.startsWith(y))}),"application/json");audit("Split Year Export",y);save()}
+/* ---------- JSON / Excel exchange, email ---------- */
+function exportJSONExchange(){const list=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to);
+ download(company.replace(/\s+/g,"-")+"-Exchange-"+period.from+"-"+period.to+".json",
+ JSON.stringify({app:"Sheba Accounts Prime",format:"json-exchange",company,period,groups:S.groups,ledgers:S.ledgers,stock:S.stock,vouchers:list}),
+ "application/json");audit("Export JSON",list.length+" vouchers");save()}
+async function importJSONExchange(input){const f=input.files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());if(!d.ledgers)throw new Error("not a Sheba JSON exchange file");
+  if(!confirm("Import JSON into "+company+"? Existing masters update, duplicate vouchers skip."))return;
+  Object.assign(S.groups,d.groups||{});Object.assign(S.ledgers,d.ledgers||{});Object.assign(S.stock,d.stock||{});
+  const seen=new Set(S.vouchers.map(voucherKey));let added=0,dup=0;
+  for(const v of(d.vouchers||[])){if(seen.has(voucherKey(v))){dup++;continue}
+   v.id="json-"+(++S.seq)+"-"+Math.random().toString(36).slice(2,7);S.vouchers.push(v);added++}
+  audit("Import JSON",added+" vouchers, "+dup+" duplicates");save();go("trial");
+  alert("JSON import complete: "+added+" vouchers added, "+dup+" duplicates skipped.")}
+ catch(e){alert("Could not import JSON: "+e.message)}input.value=""}
+function exportExcelCSV(){const list=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to);
+ const csv="Date,Type,Number,Party,Narration,Debit\n"+list.map(v=>[v.date,v.type,v.number||"",v.party||"",v.narration||"",
+  v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0)].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
+ download(company.replace(/\s+/g,"-")+"-DayBook.csv",csv,"text/csv");audit("Export Excel CSV",list.length+" vouchers");save()}
+async function importLedgersCSV(input){const f=input.files[0];if(!f)return;
+ try{const rows=(await f.text()).split(/\r?\n/).filter(r=>r.trim());let n=0;
+  for(let i=1;i<rows.length;i++){const c=splitCSVLine(rows[i]);if(!c[0])continue;
+   S.ledgers[c[0]]={name:c[0],parent:c[1]||"Sundry Debtors",opening:num(c[2])};n++}
+  audit("Import Ledgers CSV",n+" ledgers");save();openLedgerSearch();toast(n+" ledgers imported.")}
+ catch(e){alert("Could not import CSV: "+e.message)}input.value=""}
+function emailDraft(){const t=dashTotals(period.from,period.to);
+ const body=encodeURIComponent(company+" report summary ("+period.from+" to "+period.to+")\nSales: "+fmt(t.sales)+
+ "\nPurchase: "+fmt(t.purchase)+"\nCash Flow: "+fmt(t.cashflow)+"\nReceivable: "+fmt(t.recv)+"\nPayable: "+fmt(t.pay)+"\nNet Profit: "+fmt(t.profit));
+ location.href="mailto:?subject="+encodeURIComponent(company+" Report Summary")+"&body="+body}
+/* ---------- Generic modules: all remaining features ---------- */
+const MODULES={
+ voucherTypes:{title:"Custom Voucher Types",fields:["name","baseType"],hint:"e.g. Delivery Challan based on Sales"},
+ costCentres:{title:"Cost Centres",fields:["name","category"],hint:"Branch / department / project cost tracking"},
+ costCategories:{title:"Cost Categories",fields:["name"],hint:"Group cost centres by category"},
+ budgets:{title:"Budgets",fields:["name","ledgerOrGroup","amount","from","to"],hint:"Budget vs actual is shown below the list"},
+ scenarios:{title:"Scenarios",fields:["name","includeOptional"],hint:"Optional vouchers are excluded from normal reports; scenario view includes them"},
+ cheques:{title:"Cheque Register",fields:["chequeNo","bank","party","amount","date","dueDate","status"],hint:"Post-dated cheques: use Due Date + status Post-Dated"},
+ batches:{title:"Batches & Expiry",fields:["item","batchNo","qty","expiry","godown"],hint:"Expiry alerts appear for batches expiring within 30 days"},
+ reorder:{title:"Reorder Levels",fields:["item","reorderLevel","reorderQty"],hint:"Compare with Stock Summary qty"},
+ priceLists:{title:"Price Lists",fields:["item","priceLevel","rate","from"],hint:"Dealer / retail / wholesale price levels"},
+ stockJournals:{title:"Stock Journal",fields:["date","item","fromGodown","toGodown","qty","narration"],hint:"Stock transfer between godowns"},
+ physicalStock:{title:"Physical Stock",fields:["date","item","countedQty","godown"],hint:"Counted qty vs system qty variance below"},
+ orders:{title:"Sales / Purchase Orders",fields:["date","orderType","party","item","qty","rate","status"],hint:"Order tracking; convert status when delivered"},
+ deliveryNotes:{title:"Delivery / Receipt Notes",fields:["date","noteType","party","item","qty","status"],hint:"Delivery Note / Receipt Note tracking"},
+ jobCosting:{title:"Job Costing",fields:["job","party","costCentre","estimatedCost","actualCost","status"],hint:"Basic job-wise cost tracking"},
+ users:{title:"Users & Permissions",fields:["name","role"],hint:"Roles: Admin / Data Entry / Viewer. Set current user below."},
+ godowns:{title:"Godowns",fields:["name","parent"],hint:"Warehouse / godown masters"},
+ units:{title:"Units",fields:["name","symbol"],hint:"Pcs, Box, Kg…"},
+ stockGroups:{title:"Stock Groups",fields:["name","parent"],hint:"Brand / category groups for stock"},
+ currencies:{title:"Currencies",fields:["code","name","rateToBDT"],hint:"Multi-currency basics; voucher rate converts to BDT"},
+ interest:{title:"Interest Calculation",fields:["ledger","ratePercent","from","to"],hint:"Simple interest on ledger balance for the period"},
+ epayments:{title:"E-Payments",fields:["date","method","party","amount","reference","status"],hint:"Bkash / Nagad / Bank transfer / Card list"}};
+let moduleKey="";
+function featuresMenu(){markUsed("features");openModal(`<h2>All Features</h2><div style="columns:2">
+ ${Object.keys(MODULES).map(k=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewModule('${k}')">${MODULES[k].title}</button></p>`).join("")}
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewReportHub('vat')">VAT (Mushak) Summary</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewReportHub('tds')">TDS / VDS Summary</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();invoiceSettingsModal()">Invoice Templates</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();scheduledBackupModal()">Scheduled Backup</button></p></div>`)}
+function viewModule(key){ensureSettings();moduleKey=key;const m=MODULES[key];if(!m)return go("gateway");
+ if(!S.modules[key])S.modules[key]=[];
+ const rows=S.modules[key];let extra="";
+ if(key==="budgets"){const mv=periodMovement(period.from,period.to);
+  extra=`<div class="card mt"><h2>Budget vs Actual (Current Period)</h2><table><tr><th>Budget</th><th>Ledger/Group</th><th class="r">Budget</th><th class="r">Actual</th><th class="r">Variance</th></tr>
+  ${rows.map(r=>{let actual=0;for(const n in mv){if(n===r.ledgerOrGroup||groupChain((S.ledgers[n]||{}).parent).includes(r.ledgerOrGroup))actual+=Math.abs(mv[n])}
+   return `<tr><td>${esc(r.name)}</td><td>${esc(r.ledgerOrGroup)}</td><td class="r">${fmt(+r.amount||0)}</td><td class="r">${fmt(actual)}</td><td class="r">${fmt((+r.amount||0)-actual)}</td></tr>`}).join("")}</table></div>`}
+ if(key==="batches"){const soon=rows.filter(r=>r.expiry&&r.expiry<=new Date(Date.now()+30*864e5).toISOString().slice(0,10));
+  extra=soon.length?`<div class="warn mt">Expiry alert: ${soon.length} batch(es) expire within 30 days / already expired.</div>`:""}
+ if(key==="physicalStock"){extra=`<div class="card mt"><h2>Variance</h2><table><tr><th>Item</th><th class="r">Counted</th><th class="r">System</th><th class="r">Difference</th></tr>
+  ${rows.map(r=>{const sys=stockMovements(r.item).reduce((s,x)=>s+x.dir*x.qty,stockOpening(r.item).qty);
+   return `<tr><td>${esc(r.item)}</td><td class="r">${fmt(+r.countedQty||0)}</td><td class="r">${fmt(sys)}</td><td class="r">${fmt((+r.countedQty||0)-sys)}</td></tr>`}).join("")}</table></div>`}
+ if(key==="interest"){const bal=ledgerBalances("0000-01-01",period.to);
+  extra=`<div class="card mt"><h2>Interest Result</h2><table><tr><th>Ledger</th><th class="r">Balance</th><th class="r">Rate %</th><th class="r">Days</th><th class="r">Interest</th></tr>
+  ${rows.map(r=>{const days=Math.max(0,(new Date(r.to||period.to)-new Date(r.from||period.from))/864e5);
+   const interest=Math.abs(bal[r.ledger]||0)*(+r.ratePercent||0)/100*days/365;
+   return `<tr><td>${esc(r.ledger)}</td><td class="r">${fmt(Math.abs(bal[r.ledger]||0))}</td><td class="r">${esc(r.ratePercent)}</td><td class="r">${days}</td><td class="r">${fmt(interest)}</td></tr>`}).join("")}</table></div>`}
+ if(key==="users"){extra=`<div class="card mt"><h2>Current User</h2><div class="row">
+  <select id="curUser" class="inp" style="width:260px"><option>Admin</option>${rows.map(r=>`<option ${S.settings.currentUser===r.name?"selected":""}>${esc(r.name)}</option>`).join("")}</select>
+  <button class="btn" onclick="S.settings.currentUser=$('curUser').value;save();toast('Current user: '+S.settings.currentUser)">Set Current User</button></div>
+  <p class="muted mt">Viewer = view only. Data Entry = create/edit, no delete. Admin = full access. Local PC users only.</p></div>`}
+ if(key==="cheques"){extra=`<p class="row mt"><button class="btn2" onclick="printCheque()">Print Cheque (first row)</button></p>`}
+ $("main").innerHTML=head(m.title,m.hint+" • "+company)+
+ `<div class="card"><p class="row noprint"><button class="btn" onclick="moduleForm('${key}')">+ Add</button>
+ <button class="btn2" onclick="featuresMenu()">All Features</button><button class="btn2" onclick="go('gateway')">Gateway</button></p>
+ ${rows.length?`<div class="tblwrap mt"><table><tr>${m.fields.map(f=>`<th>${f}</th>`).join("")}<th>Action</th></tr>
+ ${rows.map((r,i)=>`<tr>${m.fields.map(f=>`<td>${esc(r[f]??"")}</td>`).join("")}
+ <td class="row"><button class="btn2" onclick="moduleForm('${key}',${i})">Edit</button>
+ <button class="btn-danger" onclick="moduleDelete('${key}',${i})">Delete</button></td></tr>`).join("")}</table></div>`
+ :'<p class="muted mt">No records yet. Press + Add.</p>'}</div>${extra}`}
+function moduleForm(key,idx){const m=MODULES[key],r=idx!==undefined?S.modules[key][idx]:{};
+ openModal(`<h2>${idx!==undefined?"Edit":"Add"} — ${m.title}</h2>
+ ${m.fields.map(f=>`<label class="mt" style="display:block">${f}<input id="mf-${f}" class="inp" value="${esc(r[f]??"")}" ${/date|from|to|expiry/i.test(f)?'type="date"':""}></label>`).join("")}
+ <p class="row mt"><button class="btn" onclick="moduleSave('${key}',${idx===undefined?"null":idx})">Save</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+function moduleSave(key,idx){const m=MODULES[key],r={};
+ for(const f of m.fields)r[f]=$("mf-"+f).value.trim();
+ if(!S.modules[key])S.modules[key]=[];
+ if(idx===null||idx===undefined)S.modules[key].push(r);else S.modules[key][idx]=r;
+ if(key==="godowns")S.godowns[r.name]={name:r.name,parent:r.parent};
+ if(key==="units")S.units[r.name]={name:r.name};
+ audit((idx==null?"Create ":"Alter ")+m.title,Object.values(r).join(" "));save();closeModal();viewModule(key)}
+function moduleDelete(key,idx){if(!canDo("delete"))return alert("Your role does not allow deleting.");
+ if(!confirm("Delete this record?"))return;S.modules[key].splice(idx,1);
+ audit("Delete "+MODULES[key].title,"row "+(idx+1));save();viewModule(key)}
+function printCheque(){const r=(S.modules.cheques||[])[0];if(!r)return alert("Add a cheque first.");
+ $("main").innerHTML=`<div class="noprint mb"><button class="btn" onclick="window.print()">Print</button> <button class="btn2" onclick="viewModule('cheques')">Back</button></div>
+ <div class="invoice"><div style="display:flex;justify-content:space-between"><b>${esc(r.bank||"Bank")}</b><span>Date: ${esc(r.dueDate||r.date||today())}</span></div>
+ <p style="margin-top:34px">Pay <b>${esc(r.party||"")}</b> or bearer</p>
+ <p>Amount: <b>৳ ${fmt(+r.amount||0)}</b></p><p class="muted">Cheque No: ${esc(r.chequeNo||"")} • ${esc(company)}</p>
+ <p style="margin-top:44px" class="muted">Signature ______________________</p></div>`}
+/* ---------- Report hub: cash/bank book, registers, ageing, flows, VAT/TDS, verify ---------- */
+function viewReportHub(kind){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
+ const tbl=(heads,rows)=>`<div class="card"><div class="tblwrap"><table><tr>${heads.map(h=>`<th class="${h.startsWith("r:")?"r":""}">${h.replace("r:","")}</th>`).join("")}</tr>${rows}</table></div></div>`;
+ if(kind==="cashbank"){const banks=bankLedgers();
+  const list=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to&&v.entries.some(e=>banks.includes(e.ledger)))
+   .sort((a,b)=>a.date<b.date?-1:1);
+  $("main").innerHTML=head("Cash / Bank Book",period.from+" to "+period.to)+tbl(["Date","Type","Party","Ledger","r:Receipt","r:Payment"],
+   list.slice(0,800).map(v=>v.entries.filter(e=>banks.includes(e.ledger)).map(e=>`<tr><td>${v.date}</td><td>${esc(v.type)}</td><td>${esc(v.party||"")}</td><td>${esc(e.ledger)}</td><td class="r">${e.amount<0?fmt(-e.amount):""}</td><td class="r">${e.amount>0?fmt(e.amount):""}</td></tr>`).join("")).join(""));return}
+ if(kind==="group"){const groups={};
+  for(const n in bal){const g=(S.ledgers[n]||{}).parent||"Suspense A/c";groups[g]=(groups[g]||0)+bal[n]}
+  $("main").innerHTML=head("Group Summary","As on "+period.to)+tbl(["Group","r:Debit","r:Credit"],
+   Object.keys(groups).sort().map(g=>`<tr><td>${esc(g)}</td><td class="r">${groups[g]<0?fmt(-groups[g]):""}</td><td class="r">${groups[g]>0?fmt(groups[g]):""}</td></tr>`).join(""));return}
+ if(kind==="salesreg"||kind==="purchasereg"){const type=kind==="salesreg"?"Sales":"Purchase";
+  const list=S.vouchers.filter(v=>v.type===type&&v.date>=period.from&&v.date<=period.to).sort((a,b)=>a.date<b.date?-1:1);
+  const total=list.reduce((s,v)=>s+v.entries.filter(e=>e.amount<0).reduce((a,e)=>a-e.amount,0),0);
+  $("main").innerHTML=head(type+" Register",period.from+" to "+period.to+" • Total ৳ "+fmt(total))+
+   `<div class="card">${voucherTable(list.slice(0,800))}</div>`;return}
+ if(kind==="ageing"){const bills=outstandingBills(),now=new Date(period.to);
+  const bucket=d=>{const days=d?(now-new Date(d))/864e5:0;return days<=30?"0-30 days":days<=60?"31-60 days":days<=90?"61-90 days":"90+ days"};
+  $("main").innerHTML=head("Ageing Analysis","Bill-wise outstanding as on "+period.to)+tbl(["Party","Bill","Due Date","Age Bucket","r:Amount"],
+   bills.slice(0,800).map(b=>`<tr><td>${esc(b.ledger)}</td><td>${esc(b.name)}</td><td>${esc(b.due||b.date)}</td><td>${bucket(b.due||b.date)}</td><td class="r">${fmt(Math.abs(b.amount))} ${b.amount<0?"Dr":"Cr"}</td></tr>`).join(""));return}
+ if(kind==="cashflow"){const t=dashTotals(period.from,period.to);
+  $("main").innerHTML=head("Cash Flow",period.from+" to "+period.to)+tbl(["Particulars","r:Amount"],
+   [["Receipts (operating inflow)",t.receipt],["Payments (operating outflow)",-t.payment],["Net Cash Flow",t.cashflow],
+    ["Cash & Bank Closing",t.cashBank]].map(r=>`<tr><td>${r[0]}</td><td class="r">${fmt(r[1])}</td></tr>`).join(""));return}
+ if(kind==="fundsflow"){let sources=0,uses=0;
+  for(const n in mv){const l=S.ledgers[n];if(!l)continue;const c=classify(l);
+   if(c==="liability"&&mv[n]>0)sources+=mv[n];if(c==="asset"&&mv[n]<0)uses+=-mv[n]}
+  $("main").innerHTML=head("Funds Flow",period.from+" to "+period.to)+tbl(["Particulars","r:Amount"],
+   [["Sources of Funds (liabilities increased)",sources],["Uses of Funds (assets increased)",uses],
+    ["Difference",sources-uses]].map(r=>`<tr><td>${r[0]}</td><td class="r">${fmt(r[1])}</td></tr>`).join(""));return}
+ if(kind==="vat"||kind==="tds"){const isVat=kind==="vat";
+  const rows=Object.keys(mv).filter(n=>isVat?/vat|mushak/i.test(n):/tds|vds|withholding|source tax/i.test(n));
+  const sales=Object.keys(mv).filter(n=>groupChain((S.ledgers[n]||{}).parent).includes("Sales Accounts"))
+   .reduce((s,n)=>s+mv[n],0);
+  $("main").innerHTML=head(isVat?"VAT (Mushak) Summary":"TDS / VDS Summary","Estimate from ledger names — not official filing • "+period.from+" to "+period.to)+
+  `<div class="warn mb">Estimate only, based on ledgers named ${isVat?"VAT / Mushak":"TDS / VDS"}. Verify with your VAT/tax consultant before filing. Sales in period: ৳ ${fmt(sales)}</div>`+
+  tbl(["Ledger","r:Debit","r:Credit"],rows.map(n=>`<tr><td>${esc(n)}</td><td class="r">${mv[n]<0?fmt(-mv[n]):""}</td><td class="r">${mv[n]>0?fmt(mv[n]):""}</td></tr>`).join("")||
+   `<tr><td colspan="3" class="muted">No ${isVat?"VAT":"TDS/VDS"} ledgers found. Create ledgers named e.g. "${isVat?"VAT Payable":"TDS Payable"}" and use them in vouchers.</td></tr>`);return}
+ if(kind==="verify"){let unbalanced=0;const seen=new Map();let dup=0;const missing=new Set();
+  for(const v of S.vouchers){const sum=v.entries.reduce((s,e)=>s+(+e.amount||0),0);
+   if(Math.abs(sum)>0.01)unbalanced++;const k=voucherKey(v);if(seen.has(k))dup++;seen.set(k,1);
+   for(const e of v.entries)if(!S.ledgers[e.ledger])missing.add(e.ledger)}
+  const tb=Object.values(bal).reduce((s,b)=>s+b,0);
+  $("main").innerHTML=head("Verify Data",company)+`<div class="tiles">
+  ${[["VOUCHERS",S.vouchers.length],["UNBALANCED",unbalanced],["DUPLICATES",dup],["MISSING LEDGERS",missing.size],
+     ["TRIAL BALANCE NET",fmt(tb)]].map(x=>`<div class="tile"><div class="lbl">${x[0]}</div><div class="v">${x[1]}</div></div>`).join("")}</div>
+  <div class="card mt"><p class="${unbalanced===0&&Math.abs(tb)<1?"ok":"warn"}">${unbalanced===0?"All vouchers are balanced.":"Some vouchers are unbalanced — check Day Book."}
+  Trial Balance net should be 0.00.</p>${missing.size?`<p class="mt">Missing ledgers: ${[...missing].slice(0,30).map(esc).join(", ")}</p>`:""}</div>`;return}
+ go("gateway")}
+
 /* ---------- modals, Go To, keyboard ---------- */
 function openModal(html){$("modal").innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="box">${html}</div></div>`}
 function closeModal(){$("modal").innerHTML=""}
@@ -941,7 +1383,8 @@ function periodModal(){openModal(`<h2>Period (F2)</h2>
 function setPeriod(){period={from:$("pFrom").value,to:$("pTo").value};
  localStorage.setItem("sap-period",JSON.stringify(period));
  $("compSub").textContent=company+"  •  "+period.from+" to "+period.to;closeModal();go(view)}
-function openGoTo(q){openModal(`<h2>Go To</h2><input id="gotoQ" class="inp" placeholder="Search ledger, report, voucher party…" value="${esc(q||"")}" oninput="goToResults(this.value)">
+function openGoTo(q){return openSmartFind(q)}
+function openGoToLegacy(q){openModal(`<h2>Go To</h2><input id="gotoQ" class="inp" placeholder="Search ledger, report, voucher party…" value="${esc(q||"")}" oninput="goToResults(this.value)">
  <div id="gotoR" class="mt"></div>`);setTimeout(()=>{const el=$("gotoQ");el.focus();el.select()},50);goToResults(q||"")}
 function goToResults(q){q=(q||"").toLowerCase();
  const reports=[["Dashboard","dashboard"],["Day Book","daybook"],["Trial Balance","trial"],["Profit & Loss","pl"],
@@ -1020,7 +1463,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="1.5.0";
+const APP_VERSION="2.0.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
