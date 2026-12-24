@@ -1926,7 +1926,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.3.0";
+const APP_VERSION="2.3.1";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2394,13 +2394,13 @@ if(!companyOpen)setTimeout(()=>{go("gateway")},300);
 (function(){const st=document.createElement("style");st.textContent=`
 .stk{padding:0 0 8px}.stk table{font-size:13px}.stk th{background:#fff;color:#10222e;border:0;border-top:1px solid #9db3c2;border-bottom:1px solid #9db3c2;padding:4px 10px;position:static}
 .stk td{border:0;padding:3px 10px}.stk tbody tr:nth-child(even){background:#fff}.stk tbody tr:hover{background:#fff8dc}
-.stk tr.stksel td{background:#c9c9c9!important}.stk tr.stkyel td{background:#f2c14e!important}
+.stk tr.stksel td{background:#bfbfbf!important}.stk tr.stkyel td{background:#f6c343!important}
 .stk .stkhead{display:flex;justify-content:space-between;align-items:flex-end;padding:12px 14px 6px;border-bottom:1px solid #d5e2ec}
 .stk .stkpart{letter-spacing:3px;font-weight:600}.stk .stkr{text-align:center;min-width:340px}.stk .stkr b{display:block}
 .stk tfoot th{border-top:1px solid #667;border-bottom:3px double #667;background:#fff;color:#10222e}
 .stk .stkchart{display:flex;align-items:flex-end;gap:6px;height:130px;padding:14px 18px 4px;border-top:1px solid #d5e2ec}
 .stk .stkbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
-.stk .stkbar i{display:block;width:60%;background:#d92323;min-height:1px}.stk .stkbar span{font-size:11px;margin-top:3px}
+.stk .stkbar i{display:block;width:34px;background:#e01b1b;min-height:1px}.stk .stkyax{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#333;padding-bottom:18px}.stk .stkbar span{font-size:11px;margin-top:3px}
 .side .fbtn.grey{color:#9aa7b1;background:#eef3f6}.side .fbtn.on{background:#fff3c4;border-color:#d9a92c;font-weight:700}
 .side .sgap{height:20px}`;document.head.appendChild(st)})();
 let stk={level:"summary",group:"",item:"",month:"",sel:0,itemWise:false,profit:false,
@@ -2428,23 +2428,23 @@ function stkSide(){const a=document.querySelector(".side");if(!a)return;
  a.innerHTML=
   it("F2","Period","periodModal()")+it("F3","Company","companyModal()")+
   it("F4",lvl==="monthly"||lvl==="vouchers"?"Stock Item":"Stock Group","stkF4()")+
-  it("F5","Stock Item-wise","stkToggleItemWise()",stk.itemWise?"on":(lvl==="summary"||lvl==="group"?"":"grey"))+
-  it("F6","Monthly","stkMonthly()",lvl==="monthly"?"on":"")+
-  it("F7","Show Profit","stkToggleProfit()",stk.profit?"on":"")+
-  it("F8","Valuation","stkValuation()")+it("F9","Orders","stkOrders()")+it("F10","","stkToast10()")+
+  it("F5","Stock Item-wise","stkToggleItemWise()",stk.itemWise?"on":"grey")+
+  it("F6","Monthly","stkMonthly()",lvl==="monthly"?"on":"grey")+
+  it("F7","Show Profit","stkToggleProfit()",stk.profit?"on":"grey")+
+  it("F8","Valuation","stkValuation()","grey")+it("F9","Orders","stkOrders()","grey")+it("F10","","stkToast10()","grey")+
   `<div class="sgap"></div>`+
-  it("B","Basis of Values","stkBasis()")+it("H","Change View","stkToggleItemWise()")+
-  it("J","Exception Reports","stkException()")+it("L","Save View","stkSaveView()")+
+  it("B","Basis of Values","stkBasis()","grey")+it("H","Change View","stkToggleItemWise()","grey")+
+  it("J","Exception Reports","stkException()","grey")+it("L","Save View","stkSaveView()","grey")+
   `<div class="sgap"></div>`+
-  it("F","Apply Filter","stkFilter()")+it("F","Filter Details","stkFilter()")+
+  it("F","Apply Filter","stkFilter()","grey")+it("F","Filter Details","stkFilter()","grey")+
   `<div class="sgap"></div>`+
-  it("C","New Column","stkCol('New')")+it("A","Alter Column","stkCol('Alter')")+
-  it("D","Delete Column","stkCol('Delete')")+it("N","Auto Column","stkCol('Auto')")+
+  it("C","New Column","stkCol('New')","grey")+it("A","Alter Column","stkCol('Alter')","grey")+
+  it("D","Delete Column","stkCol('Delete')","grey")+it("N","Auto Column","stkCol('Auto')","grey")+
   (lvl==="vouchers"?`<div class="sgap"></div>`+it("S","Stock Alter","stockForm(jsArg(stk.item))"):"")+
   `<div class="sgap"></div>`+it("F12","Configure","stkConfigure()")}
 const _renderSide23=renderSide;
 renderSide=function(){if(view==="stock"){stkSide();return}_renderSide23()};
-function stkBottom(cells){return `<div class="bottombar">${cells.map(c=>
+function stkBottom(cells){cells=[...cells,["F12","Configure",0,"stkConfigure()"]];return `<div class="bottombar">${cells.map(c=>
  `<div class="cell ${c[2]?"grey":""}" ${c[3]?`onclick="${c[3]}"`:""}><b>${c[0]}</b>: ${c[1]}</div>`).join("")}</div>`}
 function stkHead(title,right){return `<div class="stkhead"><div class="stkpart">P a r t i c u l a r s</div>
  <div class="stkr">${right}</div></div>`}
@@ -2475,7 +2475,7 @@ function stkSummary(){stripTitle("Stock Summary",company);
   <td>${stk.selected.has(r.kind+":"+r.name)?"✓ ":""}${esc(r.name)}</td>
   <td class="r">${stkQty(r.qty,r.unit)}</td><td class="r">${r.rate?fmt(r.rate):""}</td>
   <td class="r">${r.value?fmt(r.value):""}</td>${stk.profit?`<td class="r">${fmt(r.profit)}</td>`:""}</tr>`).join("")
-  ||'<tr><td colspan="5" class="muted">No stock items. Import Tally Masters + Vouchers first.</td></tr>'}
+  ||'<tr><td colspan="5" class="muted">No stock items. Import Tally Masters + Vouchers first.</td></tr>'}${rows.length<12?'<tr><td colspan="5" style="height:42vh"></td></tr>':""}
  </tbody><tfoot><tr><th>Grand Total</th><th class="r">${tq?fmt(tq):""}</th><th></th>
  <th class="r">${fmt(tv)}</th>${stk.profit?`<th class="r">${fmt(tp)}</th>`:""}</tr></tfoot></table>
  ${stk.profit?'<p class="muted" style="padding:4px 14px">Gross Profit is an estimate: outward value minus outward qty at average inward rate.</p>':""}
@@ -2498,7 +2498,7 @@ function stkGroup(){stripTitle("Stock Group Summary",company);
   <td>${stk.selected.has(r.kind+":"+r.name)?"✓ ":""}${esc(r.name)}</td>
   <td class="r">${stkQty(r.qty,r.unit)}</td><td class="r">${r.rate?fmt(r.rate):""}</td>
   <td class="r">${r.value?fmt(r.value):""}</td>${stk.profit?`<td class="r">${fmt(r.profit)}</td>`:""}</tr>`).join("")
-  ||'<tr><td colspan="5" class="muted">No items in this group.</td></tr>'}
+  ||'<tr><td colspan="5" class="muted">No items in this group.</td></tr>'}${rows.length<12?'<tr><td colspan="5" style="height:42vh"></td></tr>':""}
  </tbody><tfoot><tr><th>Grand Total</th><th class="r">${tq?fmt(tq):""}</th><th></th>
  <th class="r">${fmt(tv)}</th>${stk.profit?`<th class="r">${fmt(tp)}</th>`:""}</tr></tfoot></table>
  ${stkBottom([["Q","Quit",0,"stkBack()"],["Space","Select",0,"stkSelect()"],["","","1"],["","","1"],
@@ -2545,7 +2545,7 @@ function stkMonthlyView(){stripTitle("Stock Item Monthly Summary",company);
  </tbody><tfoot><tr><th>Grand Total</th><th class="r">${stkQty(tiq,unit)}</th><th class="r">${fmt(tiv)}</th>
  <th class="r">${stkQty(toq,unit)}</th><th class="r">${fmt(tov)}</th>
  <th class="r">${stkQty(last.closeQty,unit)}</th><th class="r">${fmt(last.closeVal)}</th></tr></tfoot></table>
- <div class="stkchart">${rows.map(r=>`<div class="stkbar">
+ <div class="stkchart"><div class="stkyax"><span>${fmt(maxV)}</span><span>${fmt(maxV*2/3)}</span><span>${fmt(maxV/3)}</span><span>0</span></div>${rows.map(r=>`<div class="stkbar">
   <i style="height:${Math.max(1,Math.round(Math.abs(r.closeVal)/maxV*92))}%"></i>
   <span>${M3[+r.key.slice(5,7)-1]}</span></div>`).join("")}</div>
  ${stkBottom([["Q","Quit",0,"stkBack()"],["Space","Select",0,"stkSelect()"],["","","1"],["","","1"],
