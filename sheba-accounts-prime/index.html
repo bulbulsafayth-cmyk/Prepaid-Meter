@@ -251,11 +251,18 @@ body{font-size:13.5px;background:#fff}
 .gwstrip .x{cursor:pointer;font-size:16px;line-height:1;padding:0 4px}
 @media(max-width:1100px){.topmenu{flex-wrap:wrap}.findbar{width:70%}}
 
-</style></head><body>
+</style><style>.prime-wrap{display:flex;gap:0}.prime-main{flex:1}.prime-side{width:170px;background:#e5e7eb;display:flex;flex-direction:column}
+.prime-side button{text-align:left;padding:7px 10px;border:0;border-bottom:1px solid #d1d5db;background:#e5e7eb;font-size:12.5px;cursor:pointer}
+.prime-side button:hover{background:#dbeafe}.prime-bottom{display:flex;gap:18px;background:#f3f4f6;border-top:1px solid #d1d5db;padding:5px 10px;font-size:12px}
+.prime-tbl td,.prime-tbl th{padding:4px 8px}.prow.psel td{background:#fde047!important}.prow:focus{outline:none}
+.prime-tbl tfoot .grand th{border-top:2px solid #111;border-bottom:4px double #111}
+.prime-head{display:flex;justify-content:space-between;text-align:right;font-size:12.5px;margin-bottom:6px}
+.prime-part{letter-spacing:3px;font-weight:700}.prime-chart{display:flex;align-items:flex-end;gap:3px;height:95px;margin-top:10px}
+.pbar{flex:1;background:#dc2626;min-width:6px}@media print{.prime-side,.prime-bottom{display:none}}</style></head><body>
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.3</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.4</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -1926,7 +1933,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.3.1";
+const APP_VERSION="2.4.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2687,5 +2694,90 @@ document.addEventListener("keydown",e=>{
  else acts.d=()=>stkCol("Delete");
  if(acts[l]){e.preventDefault();e.stopPropagation();acts[l]()}
 },true);
+
+</script><script>
+/* v2.4.0 Prime report drill-down + shortcuts */
+const _drillStack=[];let _detailed=false,_selRow=0;
+function _side(extra){return `<div class="prime-side noprint">
+<button onclick="periodModal()">F2: Period</button><button onclick="companyModal()">F3: Company</button>
+<button onclick="_detailed=!_detailed;_rerender()">Alt+F5: ${_detailed?'Condensed':'Detailed'}</button>
+<button onclick="_filterRows()">Ctrl+F: Filter</button>${extra||''}
+<button onclick="window.print()">P: Print</button><button onclick="go('gateway')">Q: Quit</button></div>`}
+function _bottom(){return `<div class="prime-bottom noprint"><span><b>Q</b>: Quit</span><span><b>Enter</b>: Drill Down</span><span><b>Esc</b>: Back</span><span><b>Space</b>: Select</span><span><b>Alt+F5</b>: Detailed</span><span><b>Ctrl+F</b>: Filter</span></div>`}
+let _lastRender=null;function _rerender(){if(_lastRender)_lastRender()}
+function _filterRows(){const q=prompt('Filter Particulars');if(q===null)return;
+ document.querySelectorAll('.prime-tbl tbody tr').forEach(tr=>{tr.style.display=tr.textContent.toLowerCase().includes(q.toLowerCase())?'':'none'})}
+function _groupRows(rows){const g={};rows.forEach(r=>{const k=r.group||'Primary';(g[k]=g[k]||[]).push(r)});
+ return Object.keys(g).sort().map(k=>({group:k,bal:g[k].reduce((s,r)=>s+r.bal,0),ledgers:g[k].sort((a,b)=>a.name.localeCompare(b.name))}))}
+function _primeTable(title,sub,rows,totalLabel,from,to){
+ _lastRender=()=>_primeTable(title,sub,rows,totalLabel,from,to);
+ const groups=_groupRows(rows);let dr=0,cr=0;rows.forEach(r=>r.bal<0?dr+=-r.bal:cr+=r.bal);
+ let body='';groups.forEach((g,i)=>{
+  body+=`<tr class="click prow" tabindex="0" data-act="group" data-g="${esc(g.group)}"><td><b>${esc(g.group)}</b></td><td class="r">${g.bal<0?fmt(-g.bal):''}</td><td class="r">${g.bal>0?fmt(g.bal):''}</td></tr>`;
+  if(_detailed)g.ledgers.forEach(r=>{body+=`<tr class="click prow" tabindex="0" data-act="ledger" data-n="${esc(r.name)}"><td style="padding-left:28px">${esc(r.name)}</td><td class="r">${r.bal<0?fmt(-r.bal):''}</td><td class="r">${r.bal>0?fmt(r.bal):''}</td></tr>`})});
+ $("main").innerHTML=head(title,sub)+`<div class="prime-wrap"><div class="card prime-main">
+ <div class="prime-head"><span class="prime-part">Particulars</span><span>${esc(company)}<br>${from} to ${to}<br><b>Closing Balance</b></span></div>
+ <div class="tblwrap"><table class="prime-tbl"><thead><tr><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead>
+ <tbody>${body}</tbody><tfoot><tr class="grand"><th>${totalLabel||'Grand Total'}</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th></tr></tfoot></table></div></div>${_side()}</div>${_bottom()}`;
+ document.querySelectorAll('.prow').forEach(tr=>{const act=()=>{if(tr.dataset.act==='group')_groupSummary(tr.dataset.g,rows,from,to,title);
+   else ledgerMonthly(tr.dataset.n,from,to)};tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});
+ _highlight()}
+function _highlight(){const rows=[...document.querySelectorAll('.prow')].filter(r=>r.style.display!=='none');
+ rows.forEach((r,i)=>r.classList.toggle('psel',i===_selRow));if(rows[_selRow])rows[_selRow].focus({preventScroll:true})}
+function _groupSummary(group,rows,from,to,title){
+ _drillStack.push(()=>_primeTable(title,from+' to '+to,rows,'Grand Total',from,to));
+ _lastRender=()=>_groupSummary(group,rows,from,to,title);
+ const led=rows.filter(r=>(r.group||'Primary')===group).sort((a,b)=>a.name.localeCompare(b.name));
+ let dr=0,cr=0;led.forEach(r=>r.bal<0?dr+=-r.bal:cr+=r.bal);
+ $("main").innerHTML=head('Group Summary',group+' • '+company)+`<div class="prime-wrap"><div class="card prime-main">
+ <div class="tblwrap"><table class="prime-tbl"><thead><tr><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
+ ${led.map(r=>`<tr class="click prow" tabindex="0" data-n="${esc(r.name)}"><td>${esc(r.name)}</td><td class="r">${r.bal<0?fmt(-r.bal):''}</td><td class="r">${r.bal>0?fmt(r.bal):''}</td></tr>`).join('')}
+ </tbody><tfoot><tr class="grand"><th>Grand Total</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th></tr></tfoot></table></div></div>${_side()}</div>${_bottom()}`;
+ document.querySelectorAll('.prow').forEach(tr=>{const act=()=>ledgerMonthly(tr.dataset.n,from,to);tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});_selRow=0;_highlight()}
+function ledgerMonthly(name,from,to){
+ from=from||period.from;to=to||period.to;
+ _drillStack.push(()=>_rerender());
+ const months={};let opening=(S.ledgers[name]?+S.ledgers[name].opening||0:0);
+ for(const v of S.vouchers){for(const e of(v.entries||[])){if(e.ledger!==name)continue;
+  if(v.date<from)opening+=+e.amount||0;
+  else if(v.date<=to){const m=v.date.slice(0,7);months[m]=months[m]||{dr:0,cr:0};
+   if(e.amount<0)months[m].dr+=-e.amount;else months[m].cr+=+e.amount}}}
+ const keys=Object.keys(months).sort();let run=opening;const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const rows=keys.map(m=>{const d=months[m];run+=d.cr-d.dr;
+  return`<tr class="click prow" tabindex="0" data-m="${m}"><td>${names[+m.slice(5)-1]} ${m.slice(0,4)}</td><td class="r">${fmt(d.dr)}</td><td class="r">${fmt(d.cr)}</td><td class="r">${balText(run)}</td></tr>`}).join('');
+ const max=Math.max(1,...keys.map(m=>months[m].dr+months[m].cr));
+ $("main").innerHTML=head('Ledger Monthly Summary',name+' • '+company)+`<div class="prime-wrap"><div class="card prime-main">
+ <div class="tblwrap"><table class="prime-tbl"><thead><tr><th>Particulars</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Closing Balance</th></tr></thead><tbody>
+ <tr><td><i>Opening Balance</i></td><td></td><td></td><td class="r"><i>${balText(opening)}</i></td></tr>${rows}
+ </tbody><tfoot><tr class="grand"><th>Grand Total</th><th class="r">${fmt(keys.reduce((s,m)=>s+months[m].dr,0))}</th><th class="r">${fmt(keys.reduce((s,m)=>s+months[m].cr,0))}</th><th class="r">${balText(run)}</th></tr></tfoot></table></div>
+ <div class="prime-chart">${keys.map(m=>`<div class="pbar" title="${m}" style="height:${Math.max(4,(months[m].dr+months[m].cr)/max*90)}px"></div>`).join('')}</div>
+ <p class="row noprint"><button class="btn2" onclick="ledgerStatement('${jsArg(name)}','${from}','${to}')">Ledger Vouchers</button></p>
+ </div>${_side()}</div>${_bottom()}`;
+ document.querySelectorAll('.prow').forEach(tr=>{const act=()=>{const m=tr.dataset.m;
+   ledgerStatement(name,m+'-01',m+'-31')};tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});_selRow=0;_highlight()}
+function viewTrial(){const bal=ledgerBalances(period.from,period.to);
+ const rows=Object.keys(bal).filter(n=>Math.abs(bal[n])>0.005).map(n=>({name:n,bal:bal[n],group:S.ledgers[n]?S.ledgers[n].parent:''}));
+ _selRow=0;_primeTable('Trial Balance','As on '+period.to,rows,'Grand Total',period.from,period.to)}
+function viewBS(){const bal=ledgerBalances('0000-01-01',period.to);const rows=[];
+ for(const n in bal){if(Math.abs(bal[n])<0.005)continue;const l=S.ledgers[n];if(!l)continue;
+  const c=classify(l);if(c==='asset'||c==='liability')rows.push({name:n,bal:bal[n],group:l.parent})}
+ const retained=netProfit('0000-01-01',period.to);
+ if(Math.abs(retained)>0.005)rows.push({name:'Profit & Loss A/c',bal:retained,group:'Profit & Loss A/c'});
+ _selRow=0;_primeTable('Balance Sheet','As on '+period.to,rows,'Grand Total',period.from,period.to)}
+function viewPL(){const mv=periodMovement(period.from,period.to);const rows=[];
+ for(const n in mv){const l=S.ledgers[n];if(!l)continue;const c=classify(l);
+  if(c==='income'||c==='expense')rows.push({name:n,bal:mv[n],group:l.parent})}
+ _selRow=0;_primeTable('Profit & Loss A/c',period.from+' to '+period.to,rows,'Grand Total',period.from,period.to)}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&(e.key==='g'||e.key==='G')){e.preventDefault();openGoTo();return}
+ if(e.altKey&&e.key==='F2'){e.preventDefault();periodModal();return}
+ if(e.ctrlKey&&e.key==='F3'){e.preventDefault();if(confirm('Shut Company?'))companyModal();return}
+ if(e.ctrlKey&&(e.key==='f'||e.key==='F')&&document.querySelector('.prime-tbl')){e.preventDefault();_filterRows();return}
+ if(e.altKey&&e.key==='F5'&&document.querySelector('.prime-tbl')){e.preventDefault();_detailed=!_detailed;_rerender();return}
+ if(document.querySelector('.prime-tbl')&&!e.ctrlKey&&!e.altKey){
+  if(e.key==='ArrowDown'){e.preventDefault();_selRow++;_highlight()}
+  else if(e.key==='ArrowUp'){e.preventDefault();_selRow=Math.max(0,_selRow-1);_highlight()}
+  else if(e.key==='Escape'&&_drillStack.length){e.preventDefault();e.stopPropagation();_drillStack.pop()()}
+ }},true);
 
 </script></body></html>
