@@ -316,12 +316,13 @@ let company=localStorage.getItem("sap-company")||"Sheba Distribution";
 let period=JSON.parse(localStorage.getItem("sap-period")||'{"from":"2026-01-01","to":"2026-12-31"}');
 let S=null, view="gateway";
 const BUILTIN_GROUPS={"Primary":"","Capital Account":"Primary","Reserves & Surplus":"Capital Account","Current Assets":"Primary","Bank Accounts":"Current Assets","Cash-in-Hand":"Current Assets","Sundry Debtors":"Current Assets","Stock-in-Hand":"Current Assets","Deposits (Asset)":"Current Assets","Loans & Advances (Asset)":"Current Assets","Fixed Assets":"Primary","Investments":"Primary","Misc. Expenses (ASSET)":"Primary","Suspense A/c":"Primary","Current Liabilities":"Primary","Sundry Creditors":"Current Liabilities","Duties & Taxes":"Current Liabilities","Provisions":"Current Liabilities","Loans (Liability)":"Primary","Bank OD A/c":"Loans (Liability)","Secured Loans":"Loans (Liability)","Unsecured Loans":"Loans (Liability)","Sales Accounts":"Primary","Purchase Accounts":"Primary","Direct Incomes":"Primary","Direct Expenses":"Primary","Indirect Incomes":"Primary","Indirect Expenses":"Primary","Branch / Divisions":"Primary"};
-function blankState(){return{groups:{...BUILTIN_GROUPS},ledgers:{},stock:{},godowns:{},units:{},vouchers:[],audit:[],seq:1,demo:false,settings:null,bankLines:[],modules:{}}}
+function blankState(){return{groups:{...BUILTIN_GROUPS},ledgers:{},stock:{},stockGroups:{},godowns:{},units:{},vouchers:[],audit:[],seq:1,demo:false,settings:null,bankLines:[],modules:{}}}
 /* IndexedDB */
 let dbp=new Promise((res,rej)=>{const r=indexedDB.open("sheba-accounts-prime",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbGet(k){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}
 async function idbSet(k,v){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv","readwrite").objectStore("kv").put(v,k);q.onsuccess=()=>res(1);q.onerror=()=>res(0)})}
 let saveT=null,_dataVer=0;function save(){_dataVer++;clearTimeout(saveT);saveT=setTimeout(()=>idbSet(company,S),250)}
+async function saveNow(){_dataVer++;clearTimeout(saveT);const ok=await idbSet(company,S);if(!ok)alert("Data save failed — do not close the software. Take a Backup from Y: Data.");return ok}
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
  ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
@@ -1277,7 +1278,7 @@ function voucherKey(v){const dr=v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-
  return[v.date,v.type,v.number,v.party,Math.round(dr*100)].join("|")}
 async function startImport(){const files=[...$("impFiles").files];
  if(!files.length)return alert("Select XML file(s) first.");
- const total={ledgers:0,groups:0,stock:0,vouchers:0,duplicates:0,skipped:0,errors:0,backfilled:0};
+ const total={ledgers:0,groups:0,stock:0,stockGroups:0,vouchers:0,duplicates:0,skipped:0,errors:0,backfilled:0,invHealed:0};
  const existing=new Map(S.vouchers.map(v=>[voucherKey(v),v]));
  for(const f of files){
   $("impProg").innerHTML=`<p>Reading <b>${esc(f.name)}</b> (${(f.size/1048576).toFixed(1)} MB)…</p><progress id="impBar" max="100" value="0"></progress>`;
@@ -1289,11 +1290,11 @@ async function startImport(){const files=[...$("impFiles").files];
    if(i%400===0){const bar=$("impBar");if(bar)bar.value=Math.round(i/n*100);
     await new Promise(r=>setTimeout(r,0))}}
   const bar=$("impBar");if(bar)bar.value=100}
- audit("Import Tally XML",JSON.stringify(total));S.demo=false;save();
+ audit("Import Tally XML",JSON.stringify(total));S.demo=false;try{_stkCache=null}catch(e){}await saveNow();
  $("impResult").innerHTML=`<div class="ok mt"><h2>Import Complete</h2>
  <p>${total.ledgers.toLocaleString()} ledgers • ${total.groups.toLocaleString()} groups • ${total.stock.toLocaleString()} stock items •
  ${total.vouchers.toLocaleString()} vouchers imported • ${total.duplicates.toLocaleString()} duplicates skipped •
- ${total.skipped.toLocaleString()} cancelled skipped • ${total.errors} errors${total.backfilled?` • ${total.backfilled} missing entries backfilled`:""}</p>
+ ${total.stockGroups.toLocaleString()} stock groups • ${total.skipped.toLocaleString()} cancelled skipped • ${total.errors} errors${total.backfilled?` • ${total.backfilled} missing entries backfilled`:""}${total.invHealed?` • ${total.invHealed} vouchers stock healed`:""}</p>
  <p class="row"><button class="btn" onclick="go('trial')">Check Trial Balance</button>
  <button class="btn2" onclick="go('dashboard')">Open Dashboard</button></p></div>`}
 function importChunk(c,total,existing){
@@ -1335,7 +1336,8 @@ function importChunk(c,total,existing){
   const k=voucherKey(v);
   if(existing.has(k)){total.duplicates++;
    const prev=existing.get(k);
-   if(prev&&!(prev.inventory||[]).length&&inventory.length)prev.inventory=inventory; /* backfill stock on re-import */
+   if(prev&&inventory.length){const sig=a=>(a||[]).map(i=>i.item+"|"+i.qty+"|"+i.amount).sort().join(";");
+   if(sig(prev.inventory)!==sig(inventory)){prev.inventory=inventory;total.invHealed=(total.invHealed||0)+1}} /* heal stock on re-import */
    if(prev){const seen={};for(const e of prev.entries){const kk=e.ledger+"|"+Math.round(e.amount*100);seen[kk]=(seen[kk]||0)+1}
     for(const e of entries){const kk=e.ledger+"|"+Math.round(e.amount*100);
      if(seen[kk]>0){seen[kk]--;continue}
@@ -1348,7 +1350,7 @@ function importChunk(c,total,existing){
  master("LEDGER",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(!name)return;
   S.ledgers[name]={name,parent:tag(c,"PARENT")||"Suspense A/c",opening:num(tag(c,"OPENINGBALANCE"))};total.ledgers++});
  master("STOCKGROUP",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(!name)return;
-  if(!S.stockGroups)S.stockGroups={};S.stockGroups[name]=tag(c,"PARENT")||""});
+  if(!S.stockGroups)S.stockGroups={};S.stockGroups[name]=tag(c,"PARENT")||"";total.stockGroups=(total.stockGroups||0)+1});
  master("STOCKITEM",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(!name)return;
   S.stock[name]={name,parent:tag(c,"PARENT"),unit:tag(c,"BASEUNITS"),
    openingQty:num(tag(c,"OPENINGBALANCE")),openingRate:num(tag(c,"OPENINGRATE")),
@@ -1972,7 +1974,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.8";
+const APP_VERSION="2.4.9";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2454,7 +2456,13 @@ let stk={level:"summary",group:"",item:"",month:"",sel:0,itemWise:false,profit:f
  removed:new Set(),selected:new Set(),filter:"",rows:[]};
 let stkReturn=false;
 function stkQty(q,unit){return q?fmt(q)+(unit?" "+esc(unit):""):""}
-function stkGroupParent(g){return (S.stockGroups&&S.stockGroups[g])||""}
+function stkGroupParent(g){if(S.stockGroups&&g in S.stockGroups)return S.stockGroups[g]||"";
+ /* self-heal if hierarchy was never saved: "Live Demo Vivo" -> "Live Demo"
+    when that parent is itself a known stock group / item parent */
+ const known=new Set([...Object.keys(S.stockGroups||{}),
+  ...Object.values(S.stock).map(i=>(i.parent||"").trim())]);
+ let best="";for(const k of known)if(k&&g.startsWith(k+" ")&&k.length>best.length)best=k;
+ return best}
 function stkAncestors(item){const out=[];let g=((S.stock[item]||{}).parent||"").trim();
  while(g&&!out.includes(g)){out.push(g);g=stkGroupParent(g)}return out}
 function stkTopGroup(item){const a=stkAncestors(item);return a.length?a[a.length-1]:item}
