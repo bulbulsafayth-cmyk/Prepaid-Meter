@@ -286,7 +286,7 @@ body{font-size:13.5px;background:#fff}
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.4</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.5</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -326,7 +326,7 @@ async function saveNow(){_dataVer++;clearTimeout(saveT);const ok=await idbSet(co
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
  ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
-function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
+function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daysync:viewDaySync,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
 function head(t,sub){return `<div class="muted">Gateway of Sheba Apex</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
 function fmtDateShort(iso){if(!iso)return"—";const d=new Date(iso+"T00:00:00");const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return d.getDate()+"-"+M[d.getMonth()]+"-"+String(d.getFullYear()).slice(2)}
 function lastEntryDate(){let m="";for(const v of S.vouchers)if(v.date>m)m=v.date;return m}
@@ -421,6 +421,7 @@ function dataMenu(){openModal(`<h2>Data (Y)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('utilities')">Demo Data / Clear Data</button></p>`)}
 function exchangeMenu(){openModal(`<h2>Exchange (Z)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('import')">Import Tally XML</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('daysync')">Day-End Sync (Sheba Sales)</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportXML()">Export Tally XML</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();exportJSONExchange()">Export JSON (Masters + Vouchers)</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();document.getElementById('jsonImpFile').click()">Import JSON</button></p>
@@ -1252,6 +1253,59 @@ function viewOutstanding(){const bills=outstandingBills();
  <div class="card"><h2>Payable — ৳ ${fmt(pay.reduce((s,b)=>s+b.amount,0))}</h2>${tbl(pay)}</div></div>`}
 
 /* ---------- Tally XML import (chunked, UTF-8 / UTF-16) ---------- */
+
+/* Day-End Sync pull side: Sheba Sales apex_sync_vouchers (status accepted -> posted) */
+const SYNC_URL='https://nvnogsganemysvbqmcpo.supabase.co';
+const SYNC_KEY='sb_publishable_tyWf1VnXMzNVBs22Qgs3wg_SBy6HegJ';
+let syncRows=[],syncToken='';
+function viewDaySync(){$("main").innerHTML=head("Day-End Sync","Sheba Sales accepted vouchers for "+company+" — login with your Sheba Sales Admin email")+
+ `<div class="card"><p class="row"><input id="syncEmail" class="inp" placeholder="Admin email" style="flex:1">
+ <input id="syncPass" type="password" class="inp" placeholder="Password" style="flex:1">
+ <button class="btn" onclick="syncFetch()">Fetch Pending Vouchers</button>
+ <button class="btn2" onclick="go('gateway')">Back</button></p>
+ <p class="muted">Password is not saved. Accept posts into <b>${esc(company)}</b> only. Duplicate sync vouchers are blocked.</p>
+ <div id="syncMsg"></div><div id="syncOut"></div></div>`}
+async function syncFetch(){const m=$("syncMsg");m.innerHTML='<p class="muted">Fetching…</p>';
+ try{const em=$("syncEmail").value.trim(),pw=$("syncPass").value;
+  if(!syncToken){if(!em||!pw)throw new Error("Admin email and password required.");
+   const r=await fetch(SYNC_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SYNC_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:em,password:pw})});
+   const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||'Login failed');syncToken=j.access_token}
+  const r=await fetch(SYNC_URL+"/rest/v1/apex_sync_vouchers?status=eq.accepted&office=eq.cox&order=voucher_date,voucher_no&select=id,voucher_date,voucher_no,voucher,status",
+   {headers:{apikey:SYNC_KEY,Authorization:'Bearer '+syncToken}});
+  const j=await r.json();if(!r.ok)throw new Error(j.message||'Fetch failed');
+  syncRows=j;const posted=new Set([...(S.syncPosted||[]),...S.vouchers.map(v=>v.syncId).filter(Boolean)]);
+  const sum=k=>syncRows.reduce((t,x)=>t+(+x.voucher[k]||0),0);
+  m.innerHTML=syncRows.length?`<p><b>${syncRows.length} pending vouchers</b> • Gross ৳ ${fmt(sum('gross'))} • Net ৳ ${fmt(sum('net'))}</p>
+   <p class="row"><button class="btn" onclick="syncAccept()">Accept and Post All</button></p>`
+   :'<p><b>No pending vouchers.</b> Accept a date in Sheba Sales Day-End Sync first.</p>';
+  $("syncOut").innerHTML=syncRows.length?`<table><tr><th>Date</th><th>Voucher No</th><th>Ledger</th><th style="text-align:right">Gross</th><th style="text-align:right">TPP</th><th style="text-align:right">Cash</th><th style="text-align:right">Cheque</th><th style="text-align:right">Due</th><th>Status</th></tr>
+   ${syncRows.map(x=>{const v=x.voucher;return `<tr><td>${esc(x.voucher_date)}</td><td>${esc(x.voucher_no)}</td><td>${esc(v.ledger||'')}</td>
+   <td style="text-align:right">${fmt(v.gross||0)}</td><td style="text-align:right">${fmt(v.tpp||0)}</td><td style="text-align:right">${fmt(v.cash||0)}</td>
+   <td style="text-align:right">${fmt(v.cheque||0)}</td><td style="text-align:right">${fmt(v.due||0)}</td><td>${posted.has(x.id)?'Already posted':'Pending'}</td></tr>`}).join('')}</table>`:'';
+ }catch(e){syncToken='';m.innerHTML='<p style="color:#b91c1c"><b>'+esc(e.message||e)+'</b></p>'}}
+async function syncAccept(){if(!syncRows.length)return;
+ if(!confirm('Post '+syncRows.length+' vouchers into '+company+'?'))return;
+ S.syncPosted=S.syncPosted||[];const done=new Set([...S.syncPosted,...S.vouchers.map(v=>v.syncId).filter(Boolean)]);
+ let n=0,skip=0;const ids=[];
+ for(const x of syncRows){if(done.has(x.id)){skip++;ids.push(x.id);continue}
+  const v=x.voucher,ledger=v.ledger||v.retailer,sales=v.brand?('Sales '+v.brand):'Sales';
+  const entries=[];const dr=(l,a)=>{if(a>0.005)entries.push({ledger:l,amount:-a,bills:[]})};
+  dr('Cash',+v.cash||0);dr(ledger,(+v.due||0)+(+v.cheque||0));dr('Discount Allowed',+v.tpp||0);
+  entries.push({ledger:sales,amount:+v.gross||0,bills:[]});
+  for(const e of entries)if(!S.ledgers[e.ledger])S.ledgers[e.ledger]={name:e.ledger,
+   parent:e.ledger==='Discount Allowed'?'Indirect Expenses':e.ledger.startsWith('Sales')?'Sales Accounts':'Sundry Debtors',opening:0};
+  S.vouchers.push({id:'sync-'+x.id,syncId:x.id,type:'Sales',date:x.voucher_date,number:x.voucher_no,party:ledger,
+   narration:'Day-End Sync '+(v.brand||'')+' ('+(v.entries||0)+' entries, cheque ৳ '+fmt(v.cheque||0)+')',entries,inventory:[]});
+  S.syncPosted.push(x.id);ids.push(x.id);n++}
+ audit('Day-End Sync Post',n+' vouchers, '+skip+' duplicates skipped');await saveNow();
+ let mark='';try{const r=await fetch(SYNC_URL+'/rest/v1/apex_sync_vouchers?id=in.('+ids.join(',')+')',
+  {method:'PATCH',headers:{apikey:SYNC_KEY,Authorization:'Bearer '+syncToken,'Content-Type':'application/json',Prefer:'return=minimal'},
+   body:JSON.stringify({status:'posted',updated_at:new Date().toISOString()})});
+  mark=r.ok?'Marked posted in Sheba Sales.':'Posted here; marking back failed (local duplicate block active).';
+ }catch(e){mark='Posted here; marking back failed (local duplicate block active).'}
+ syncRows=[];$("syncOut").innerHTML='';$("syncMsg").innerHTML='<p><b>Posted '+n+' vouchers</b> into '+esc(company)+
+  (skip?', '+skip+' duplicates skipped':'')+'. '+esc(mark)+'</p>';toast('Day-End Sync posted')}
+
 function viewImport(){$("main").innerHTML=head("Import Tally XML","Masters and Vouchers files for "+company+" — select one or many .xml files")+
  `<div class="card"><p class="muted">In Tally: Display → List of Accounts → E: Export (XML) for Masters.
  Display → Day Book → F2 Period → E: Export (XML, Detailed, all Yes) for Vouchers, year by year if large.</p>
@@ -1894,7 +1948,7 @@ function goToResults(q){q=(q||"").toLowerCase();
  const reports=[["Dashboard","dashboard"],["Day Book","daybook"],["Trial Balance","trial"],["Profit & Loss","pl"],
   ["Balance Sheet","bs"],["Stock Summary","stock"],["Outstanding / Due","outstanding"],["Bank Reconciliation","bankrec"],
   ["Chart of Accounts","chart"],["Stock Item Analysis","stockanalysis"],["Stock Item Alter","stockalter"],
-  ["Accounts Group Alter","groupalter"],["Ratio Analysis","ratio"],["Import Tally XML","import"],["Audit Log","audit"]]
+  ["Accounts Group Alter","groupalter"],["Ratio Analysis","ratio"],["Import Tally XML","import"],["Day-End Sync","daysync"],["Audit Log","audit"]]
   .filter(r=>r[0].toLowerCase().includes(q));
  const ledgers=Object.keys(S.ledgers).filter(n=>n.toLowerCase().includes(q)).slice(0,12);
  const vouchers=q?S.vouchers.filter(v=>(v.party+" "+v.type+" "+v.number).toLowerCase().includes(q)).slice(0,8):[];
@@ -1974,7 +2028,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.4.9";
+const APP_VERSION="2.5.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
