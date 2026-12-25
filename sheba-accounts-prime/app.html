@@ -2338,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.20";
+const APP_VERSION="2.8.21";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -5034,5 +5034,110 @@ document.addEventListener("keydown",e=>{
  if(a&&a.closest&&a.closest(".vch-body"))return;
  if(a&&(a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
  focusFirst()},true);
+})();
+</script>
+<script>
+/* ===== v2.8.21 Contra = Cash/Bank transfer only (Afia) =====
+   Contra is for moving money between Cash and Bank: cash deposit to
+   bank, cash withdrawal from bank, bank-to-bank transfer. Account is
+   Debit (money comes in), Particulars is Credit (money goes out).
+   Both sides: Cash-in-hand + Bank Accounts + Bank OD A/c only (Tally's
+   own Contra groups; SOD/CC loan accounts are bank accounts, e.g.
+   Dutch Bangla Bank Sod Loan). Party/expense/sales ledgers blocked.
+   Existing Contra edit with an old non-bank ledger still opens/saves
+   unchanged; only a new change to a non-bank ledger is blocked. */
+(function(){
+function contraNames(){
+ return Object.keys(S.ledgers).filter(n=>{
+  const c=groupChain(S.ledgers[n].parent);
+  return chainHas(c,"Cash-in-Hand")||chainHas(c,"Bank Accounts")
+   ||chainHas(c,"Bank OD A/c")}).sort()}
+function resolveContra(q){
+ q=(q||"").trim();if(!q)return "";
+ const names=contraNames(),ql=q.toLowerCase();
+ return names.find(n=>n.toLowerCase()===ql)
+  ||names.find(n=>n.toLowerCase().startsWith(ql))
+  ||names.find(n=>n.toLowerCase().includes(ql))||""}
+function isContra(){return vf&&vf.type==="Contra"&&vf.mode==="single"}
+function contraTarget(t){return t==="toAcc"||/^part-\d+$/.test(t||"")}
+const MSG="Contra is only for Cash / Bank transfer. Please select Cash or a Bank ledger.";
+/* pick list for Contra fields: Cash/Bank/OD only */
+const _list21=vfPickList;
+vfPickList=function(){
+ if(isContra()&&vfPickState&&contraTarget(vfPickState.target)){
+  const q=(vfPickState.q||"").trim().toLowerCase(),names=contraNames();
+  if(!q)return names.slice(0,200);
+  return names.filter(n=>n.toLowerCase().startsWith(q))
+   .concat(names.filter(n=>!n.toLowerCase().startsWith(q)
+     &&n.toLowerCase().includes(q))).slice(0,200)}
+ return _list21()};
+/* labels + direction note */
+const _render21=renderVoucherForm;
+renderVoucherForm=function(){_render21();if(!isContra())return;
+ document.querySelectorAll(".vch-body .vch-lbl").forEach(el=>{
+  if(el.textContent.trim()==="Account")el.textContent="Account (Debit)"});
+ document.querySelectorAll(".vch-tbl th").forEach(el=>{
+  if(el.textContent.trim()==="Particulars")el.textContent="Particulars (Credit)"});
+ const body=document.querySelector(".vch-body");
+ if(body&&!body.querySelector(".contra-note")){
+  const d=document.createElement("div");d.className="contra-note";
+  d.style.cssText="color:#5b6b76;font-size:12.5px;margin:2px 0 6px";
+  d.textContent="Cash / Bank transfer only — money goes from Particulars (Credit) to Account (Debit).";
+  body.insertBefore(d,body.firstChild)}};
+/* Enter on Contra Account/Particulars: resolve within Cash/Bank only */
+const _key21=vfFieldKey;
+vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&isContra()&&el.dataset&&contraTarget(el.dataset.target)
+    &&el.value.trim()){
+  e.preventDefault();
+  let resolved="";
+  if(vfPickState&&vfPickState.target===el.dataset.target
+     &&(vfPickState.list||[]).length&&vfPickState.sel>0)
+   resolved=vfPickState.list[vfPickState.sel];
+  if(!resolved||!contraNames().includes(resolved))
+   resolved=resolveContra(el.value);
+  if(!resolved){alert(MSG);el.focus();el.select&&el.select();return}
+  vfSetPick(el.dataset.target,resolved);vfPickState=null;
+  const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
+  renderVoucherForm();
+  const next=el.dataset.target==="toAcc"?'[data-target="part-0"]'
+   :`[data-amt="partamt-${el.dataset.target.slice(5)}"]`;
+  setTimeout(()=>{const n=document.querySelector(next);
+   if(n){n.focus();n.select&&n.select()}},40);
+  return}
+ _key21(e,el)};
+/* leaving a Contra field: partial -> full Cash/Bank name */
+document.addEventListener("focusout",e=>{
+ if(view!=="voucher"||!isContra())return;
+ const el=e.target;
+ if(!el.classList||!el.classList.contains("vf-pick")
+    ||!contraTarget(el.dataset.target))return;
+ const typed=el.value.trim();if(!typed)return;
+ const resolved=resolveContra(typed);
+ if(resolved&&resolved!==typed)el.value=resolved;
+},true);
+/* Accept/Save guard: no party/expense ledger in a Contra.
+   Unchanged ledgers from an existing voucher edit are allowed. */
+function contraValid(){
+ if(!isContra())return true;
+ if(window.vfSyncDom)vfSyncDom();
+ const names=contraNames();
+ const orig=vf.id&&typeof findVoucher==="function"?findVoucher(vf.id):null;
+ const origNames=orig?orig.entries.map(e=>e.ledger):[];
+ const checks=[["toAcc",vf.toAcc]];
+ (vf.parts||[]).forEach((p,ix)=>{if(p.ledger)checks.push(["part-"+ix,p.ledger])});
+ for(const [target,name] of checks){
+  if(!name)continue;
+  if(names.includes(name)||origNames.includes(name))continue;
+  alert(MSG+" ("+name+")");
+  renderVoucherForm();
+  setTimeout(()=>{const el=document.querySelector(`[data-target="${target}"]`);
+   if(el){el.focus();el.select&&el.select()}},40);
+  return false}
+ return true}
+const _accept21=vfAccept;
+vfAccept=function(){if(!contraValid())return;_accept21()};
+const _save21=saveVoucher;
+saveVoucher=function(){if(!contraValid())return;_save21()};
 })();
 </script>
