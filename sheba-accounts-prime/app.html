@@ -315,7 +315,7 @@ const fmt=n=>{n=Math.round((+n||0)*100)/100;return n.toLocaleString("en-IN",{min
 const today=()=>new Date().toISOString().slice(0,10);
 let company=localStorage.getItem("sap-company")||"Sheba Distribution";
 let period=JSON.parse(localStorage.getItem("sap-period")||'{"from":"2026-01-01","to":"2026-12-31"}');
-let S=null, view="gateway";
+let S=null, view="gateway";let ledgerOpen=false;
 const BUILTIN_GROUPS={"Primary":"","Capital Account":"Primary","Reserves & Surplus":"Capital Account","Current Assets":"Primary","Bank Accounts":"Current Assets","Cash-in-Hand":"Current Assets","Sundry Debtors":"Current Assets","Stock-in-Hand":"Current Assets","Deposits (Asset)":"Current Assets","Loans & Advances (Asset)":"Current Assets","Fixed Assets":"Primary","Investments":"Primary","Misc. Expenses (ASSET)":"Primary","Suspense A/c":"Primary","Current Liabilities":"Primary","Sundry Creditors":"Current Liabilities","Duties & Taxes":"Current Liabilities","Provisions":"Current Liabilities","Loans (Liability)":"Primary","Bank OD A/c":"Loans (Liability)","Secured Loans":"Loans (Liability)","Unsecured Loans":"Loans (Liability)","Sales Accounts":"Primary","Purchase Accounts":"Primary","Direct Incomes":"Primary","Direct Expenses":"Primary","Indirect Incomes":"Primary","Indirect Expenses":"Primary","Branch / Divisions":"Primary"};
 function blankState(){return{groups:{...BUILTIN_GROUPS},ledgers:{},stock:{},stockGroups:{},godowns:{},units:{},vouchers:[],audit:[],seq:1,demo:false,settings:null,bankLines:[],modules:{}}}
 /* IndexedDB */
@@ -327,7 +327,7 @@ async function saveNow(){_dataVer++;clearTimeout(saveT);const ok=await idbSet(co
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!Object.keys(S.groups).some(x=>x.trim().toLowerCase()===g.toLowerCase()))S.groups[g]=BUILTIN_GROUPS[g];
  ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600);setTimeout(checkDriveBackup,1500)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
-function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daysync:viewDaySync,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
+function go(v,arg){view=v;ledgerOpen=false;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daysync:viewDaySync,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
 function head(t,sub){return `<div class="muted">Gateway of Sheba Apex</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
 function fmtDateShort(iso){if(!iso)return"—";const d=new Date(iso+"T00:00:00");const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return d.getDate()+"-"+M[d.getMonth()]+"-"+String(d.getFullYear()).slice(2)}
 function lastEntryDate(){let m="";for(const v of S.vouchers)if(v.date>m)m=v.date;return m}
@@ -996,24 +996,47 @@ function saveLedger(old){const name=$("lfName").value.trim();if(!name)return ale
  audit(old?"Alter Ledger":"Create Ledger",old&&old!==name?old+" → "+name+" ("+refs+" voucher references updated)":name);
  save();closeModal();go("chart")}
 /* ---------- ledger statement: date-to-date selective ---------- */
+/* Afia 2026-12-25: searching any ledger + Enter shows only the running
+   month (1st of current month to today, Asia/Dhaka). From-To boxes / F2 /
+   This Month / Last Month / All widen it. Drill-downs that carry an
+   explicit period (monthly summary, Trial Balance month) keep theirs. */
 let ledgerRange={name:"",from:"",to:""};
-function monthRange(offset){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+(offset||0));
- const from=d.toISOString().slice(0,10);
- const end=new Date(d.getFullYear(),d.getMonth()+1,0);
- return{from,to:end.toISOString().slice(0,10)}}
+function runningMonthRange(){const t=dhakaToday();return{from:t.slice(0,8)+"01",to:t}}
+function monthRange(offset){const t=dhakaToday();let y=+t.slice(0,4),m=+t.slice(5,7)+(offset||0);
+ while(m<1){m+=12;y--}while(m>12){m-=12;y++}
+ const mm=String(m).padStart(2,"0");
+ if(!offset)return{from:y+"-"+mm+"-01",to:t};
+ const last=new Date(Date.UTC(y,m,0)).getUTCDate();
+ return{from:y+"-"+mm+"-01",to:y+"-"+mm+"-"+String(last).padStart(2,"0")}}
+/* per-ledger entry index with prefix sums, cached per data version:
+   opening for any From date is a binary search, not a 482k-voucher scan */
+let _ledIdx={key:"",name:"",list:null,dates:null,cum:null};
+function ledgerEntryIndex(name){
+ const key=company+"|"+_dataVer+"|"+S.vouchers.length;
+ if(_ledIdx.key===key&&_ledIdx.name===name&&_ledIdx.list)return _ledIdx;
+ const list=[];
+ for(const v of S.vouchers)for(const e of(v.entries||[]))
+  if(e.ledger===name)list.push({v,e});
+ list.sort((a,b)=>a.v.date<b.v.date?-1:a.v.date>b.v.date?1:0);
+ const dates=list.map(x=>x.v.date),cum=new Array(list.length);
+ let run=0;for(let i=0;i<list.length;i++){run+=+list[i].e.amount||0;cum[i]=run}
+ _ledIdx={key,name,list,dates,cum};return _ledIdx}
+function _lb(dates,d){let lo=0,hi=dates.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<d)lo=mid+1;else hi=mid}return lo}
+function _ub(dates,d){let lo=0,hi=dates.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=d)lo=mid+1;else hi=mid}return lo}
 function ledgerStatement(name,from,to){
- if(from===undefined||ledgerRange.name!==name){
-  const def=(period.from&&period.to)?period:monthRange(0);
-  ledgerRange={name,from:def.from,to:def.to}}
- else ledgerRange={name,from,to};
+ if(from===undefined||from===null||from===""){
+  const def=runningMonthRange();ledgerRange={name,from:def.from,to:def.to}}
+ else ledgerRange={name,from,to:to||dhakaToday()};
+ ledgerOpen=true;
  const l=S.ledgers[name]||{opening:0,parent:""};
  const f=ledgerRange.from,t=ledgerRange.to;
- let opening=+l.opening||0,totalDr=0,totalCr=0;const entries=[];
- const list=S.vouchers.filter(v=>v.entries.some(e=>e.ledger===name))
-  .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
- for(const v of list)for(const e of v.entries){if(e.ledger!==name)continue;
-  if(v.date<f)opening+=+e.amount||0;
-  else if(v.date<=t)entries.push({v,e})}
+ let totalDr=0,totalCr=0;
+ const idx=ledgerEntryIndex(name);
+ const i0=_lb(idx.dates,f),i1=_ub(idx.dates,t);
+ const opening=(+l.opening||0)+(i0>0?idx.cum[i0-1]:0);
+ const entries=idx.list.slice(i0,i1);
  let run=opening;const rows=entries.map(({v,e})=>{run+=+e.amount||0;
   if(e.amount<0)totalDr+=-e.amount;else totalCr+=e.amount;
   return`<tr class="click" onclick="viewVoucher('${v.id}')"><td style="white-space:nowrap">${v.date}</td>
@@ -1055,7 +1078,7 @@ function ledgerShowRange(name){const f=$("ledFrom").value,t=$("ledTo").value;
  if(f>t)return alert("From Date cannot be after To Date.");
  ledgerStatement(name,f,t)}
 function ledgerShortcut(name,kind){
- if(kind==="all")return ledgerStatement(name,"2000-01-01",today());
+ if(kind==="all")return ledgerStatement(name,"2000-01-01",dhakaToday());
  const r=monthRange(kind==="last"?-1:0);ledgerStatement(name,r.from,r.to)}
 /* ---------- reports ---------- */
 function reportTable(rows,totalLabel){let dr=0,cr=0;const body=rows.map(r=>{if(r.bal<0)dr+=-r.bal;else cr+=r.bal;
@@ -2304,7 +2327,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.15";
+const APP_VERSION="2.8.16";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2386,8 +2409,8 @@ function periodModal(){stripTitle("Change Current Date",company);
  openModal(`<div class="prime datebox"><h2>Current Date</h2>
  <div class="ynrow"><span>Current Date</span><span>: <input type="date" id="curDateInp" class="dfield" value="${curDate()}"></span></div>
  <div class="ynsec">Current Period</div>
- <div class="ynrow"><span>From</span><span>: <input type="date" id="pFrom" value="${view==="daybook"&&dbFilter.from?dbFilter.from:period.from}"></span></div>
- <div class="ynrow"><span>To</span><span>: <input type="date" id="pTo" value="${view==="daybook"&&dbFilter.to?dbFilter.to:period.to}"></span></div>
+ <div class="ynrow"><span>From</span><span>: <input type="date" id="pFrom" value="${ledgerOpen&&ledgerRange.from?ledgerRange.from:(view==="daybook"&&dbFilter.from?dbFilter.from:period.from)}"></span></div>
+ <div class="ynrow"><span>To</span><span>: <input type="date" id="pTo" value="${ledgerOpen&&ledgerRange.to?ledgerRange.to:(view==="daybook"&&dbFilter.to?dbFilter.to:period.to)}"></span></div>
  ${popBar([["Q","Quit","closeModal()"],["A","Accept","acceptDate()"]])}</div>`);
  setTimeout(()=>{const el=$("curDateInp");if(el){el.focus();el.select&&el.select()}},50)}
 function acceptDate(){const v=$("curDateInp").value;if(v){curDateVal=v;
@@ -2396,7 +2419,8 @@ function acceptDate(){const v=$("curDateInp").value;if(v){curDateVal=v;
  localStorage.setItem("sap-period",JSON.stringify(period));
  if(view==="daybook"){dbFilter.from=period.from;dbFilter.to=period.to}
  $("compSub").textContent="";closeModal();
- if(view==="voucher"&&vf&&!vf.id){vf.date=curDate();renderVoucherForm()}
+ if(ledgerOpen&&ledgerRange.name){ledgerStatement(ledgerRange.name,period.from,period.to)}
+ else if(view==="voucher"&&vf&&!vf.id){vf.date=curDate();renderVoucherForm()}
  else go(view==="voucher"?"gateway":view)}
 
 /* ---- F3 Change Company ---- */
@@ -3198,7 +3222,7 @@ function ledgerMonthly(name,from,to){
   <p class="row noprint" style="padding:0 8px"><button class="btn2" onclick="ledgerStatement('${jsArg(name)}','${from}','${to}')">Ledger Vouchers</button></p>`,
   _erpGrand(keys.reduce((s,m)=>s+months[m].dr,0),keys.reduce((s,m)=>s+months[m].cr,0)));
  document.querySelectorAll('.prow').forEach(tr=>{const act=()=>{const m=tr.dataset.m;
-   ledgerStatement(name,m+'-01',m+'-31')};tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});_selRow=0;_highlight()}
+   ledgerStatement(name,m+'-01',m+'-'+String(new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate()).padStart(2,'0'))};tr.onclick=act;tr.onkeydown=e=>{if(e.key==='Enter')act()}});_selRow=0;_highlight()}
 function viewTrial(){
  const closing=ledgerBalances('0000-01-01',period.to);
  const mv=periodMovement(period.from,period.to);
