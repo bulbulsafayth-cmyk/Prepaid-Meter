@@ -324,7 +324,7 @@ async function idbGet(k){const db=await dbp;return new Promise(res=>{const q=db.
 async function idbSet(k,v){const db=await dbp;return new Promise(res=>{const q=db.transaction("kv","readwrite").objectStore("kv").put(v,k);q.onsuccess=()=>res(1);q.onerror=()=>res(0)})}
 let saveT=null,_dataVer=0;function save(){_dataVer++;clearTimeout(saveT);saveT=setTimeout(()=>idbSet(company,S),250)}
 async function saveNow(){_dataVer++;clearTimeout(saveT);const ok=await idbSet(company,S);if(!ok)alert("Data save failed — do not close the software. Take a Backup from Y: Data.");return ok}
-async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
+async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!Object.keys(S.groups).some(x=>x.trim().toLowerCase()===g.toLowerCase()))S.groups[g]=BUILTIN_GROUPS[g];
  ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600);setTimeout(checkDriveBackup,1500)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
 function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daysync:viewDaySync,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
@@ -390,12 +390,12 @@ function quitApp(){if(confirm("Quit Sheba Apex? Your data is saved on this PC.")
 function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
  let ca=0,cl=0,debt=0,equity=0,sales=0,grossExp=0,netExp=0,recv=0,pay=0;
  for(const n in bal){const l=S.ledgers[n];if(!l)continue;const chain=groupChain(l.parent),cls=classify(l),b=bal[n];
-  if(chain.includes("Current Assets"))ca+=-b; if(chain.includes("Current Liabilities"))cl+=b;
-  if(chain.includes("Loans (Liability)"))debt+=b; if(chain.includes("Capital Account"))equity+=b;
-  if(chain.includes("Sundry Debtors"))recv+=-b; if(chain.includes("Sundry Creditors"))pay+=b}
+  if(chainHas(chain,"Current Assets"))ca+=-b; if(chainHas(chain,"Current Liabilities"))cl+=b;
+  if(chainHas(chain,"Loans (Liability)"))debt+=b; if(chainHas(chain,"Capital Account"))equity+=b;
+  if(chainHas(chain,"Sundry Debtors"))recv+=-b; if(chainHas(chain,"Sundry Creditors"))pay+=b}
  for(const n in mv){const l=S.ledgers[n];if(!l)continue;const chain=groupChain(l.parent);
-  if(chain.includes("Sales Accounts"))sales+=mv[n];
-  if(chain.includes("Purchase Accounts")||chain.includes("Direct Expenses"))grossExp+=-mv[n];
+  if(chainHas(chain,"Sales Accounts"))sales+=mv[n];
+  if(chainHas(chain,"Purchase Accounts")||chainHas(chain,"Direct Expenses"))grossExp+=-mv[n];
   if(classify(l)==="expense")netExp+=-mv[n]}
  const profit=netProfit(period.from,period.to),gross=sales-grossExp;
  const days=Math.max(1,(new Date(period.to)-new Date(period.from))/864e5+1);
@@ -449,9 +449,17 @@ function helpModal(){openModal(`<h2>Help — Shortcuts (F1)</h2>
  .map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join("")}</table>
  <p class="muted mt">Sheba Apex <span id="helpVer"></span> — data stays on this PC, works offline, updates by Refresh.</p>`)}
 /* ---------- accounting engine: Tally sign, negative = Debit, positive = Credit ---------- */
-function groupChain(parent){const seen=[];let g=parent;while(g&&g!=="Primary"&&!seen.includes(g)){seen.push(g);g=S.groups[g]}return seen}
+function grpKey(s){return String(s||"").trim().toLowerCase()}
+function grpEq(a,b){return grpKey(a)===grpKey(b)}
+function chainHas(chain,name){const k=grpKey(name);return (chain||[]).some(g=>grpKey(g)===k)}
+function groupParentOf(g){const groups=(typeof S!=="undefined"&&S&&S.groups)||{};
+ if(g in groups)return groups[g];
+ const k=Object.keys(groups).find(x=>grpEq(x,g));if(k)return groups[k];
+ const b=Object.keys(BUILTIN_GROUPS).find(x=>grpEq(x,g));return b?BUILTIN_GROUPS[b]:""}
+function groupChain(parent){const seen=[],keys=new Set();let g=parent;
+ while(g&&!grpEq(g,"Primary")&&!keys.has(grpKey(g))){seen.push(g);keys.add(grpKey(g));g=groupParentOf(g)}return seen}
 function classify(ledger){const chain=groupChain(ledger.parent||"");
- const has=n=>chain.includes(n);
+ const has=n=>chainHas(chain,n);
  if(has("Sales Accounts")||has("Direct Incomes")||has("Indirect Incomes"))return"income";
  if(has("Purchase Accounts")||has("Direct Expenses")||has("Indirect Expenses"))return"expense";
  if(has("Current Assets")||has("Fixed Assets")||has("Investments")||has("Misc. Expenses (ASSET)")||has("Suspense A/c"))return"asset";
@@ -537,9 +545,9 @@ function vfModeLabel(){const m=(VCH_MODES[vf.type]||[]).find(x=>x[0]===vf.mode);
 function vfDefaultLedger(type){const want={"Sales":"Sales","Credit Note":"Sales","Purchase":"Purchase","Debit Note":"Purchase"};
  if(want[type]&&S.ledgers[want[type]])return want[type];
  const grp={"Sales":"Sales Accounts","Credit Note":"Sales Accounts","Purchase":"Purchase Accounts","Debit Note":"Purchase Accounts"}[type];
- if(grp){const n=Object.keys(S.ledgers).find(x=>(S.ledgers[x]||{}).parent===grp);if(n)return n}
+ if(grp){const n=Object.keys(S.ledgers).find(x=>grpEq((S.ledgers[x]||{}).parent,grp));if(n)return n}
  return want[type]||""}
-function vfCashBank(){const n=Object.keys(S.ledgers).find(x=>["Cash-in-Hand","Bank Accounts"].includes((S.ledgers[x]||{}).parent));return n||"Cash"}
+function vfCashBank(){const n=Object.keys(S.ledgers).find(x=>grpEq((S.ledgers[x]||{}).parent,"Cash-in-Hand")||grpEq((S.ledgers[x]||{}).parent,"Bank Accounts"));return n||"Cash"}
 function stockOnHand(name){const o=stockOpening(name);let q=o.qty;
  for(const v of S.vouchers){if(vf&&vf.id&&v.id===vf.id)continue;for(const i of(v.inventory||[]))if(i.item===name)q+=invDir(v,i)*Math.abs(+i.qty||0)}
  return q}
@@ -1625,8 +1633,8 @@ function dashTotals(from,to){const mv=periodMovement(from,to),bal=ledgerBalances
   if(v.type==="Sales")sales+=dr;if(v.type==="Purchase")purchase+=dr;
   if(v.type==="Receipt")receipt+=dr;if(v.type==="Payment")payment+=dr}
  for(const n in bal){const l=S.ledgers[n];if(!l)continue;const c=groupChain(l.parent);
-  if(c.includes("Sundry Debtors"))recv+=-bal[n];if(c.includes("Sundry Creditors"))pay+=bal[n];
-  if(c.includes("Cash-in-Hand")||c.includes("Bank Accounts"))cashBank+=-bal[n]}
+  if(chainHas(c,"Sundry Debtors"))recv+=-bal[n];if(chainHas(c,"Sundry Creditors"))pay+=bal[n];
+  if(chainHas(c,"Cash-in-Hand")||chainHas(c,"Bank Accounts"))cashBank+=-bal[n]}
  let stockQty=0,stockVal=0;const items=stkItems(to);
  for(const n in items){stockQty+=items[n].qty;stockVal+=items[n].value}
  return{sales,purchase,receipt,payment,cashflow:receipt-payment,recv,pay,cashBank,stockQty,stockVal,profit:netProfit(from,to)}}
@@ -1728,7 +1736,7 @@ function printInvoice(id){ensureSettings();const v=findVoucher(id);if(!v)return;
  <p style="margin-top:56px" class="muted">Authorised Signature ______________________</p></div>`}
 /* ---------- Banking: statement import + auto-reconciliation ---------- */
 function bankLedgers(){return Object.keys(S.ledgers).filter(n=>{const c=groupChain(S.ledgers[n].parent);
- return c.includes("Bank Accounts")||c.includes("Cash-in-Hand")})}
+ return chainHas(c,"Bank Accounts")||chainHas(c,"Cash-in-Hand")})}
 function parseBankDate(s){s=String(s||"").trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
  if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
  m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
@@ -2075,7 +2083,7 @@ function viewModule(key){ensureSettings();moduleKey=key;const m=MODULES[key];if(
  const rows=S.modules[key];let extra="";
  if(key==="budgets"){const mv=periodMovement(period.from,period.to);
   extra=`<div class="card mt"><h2>Budget vs Actual (Current Period)</h2><table><tr><th>Budget</th><th>Ledger/Group</th><th class="r">Budget</th><th class="r">Actual</th><th class="r">Variance</th></tr>
-  ${rows.map(r=>{let actual=0;for(const n in mv){if(n===r.ledgerOrGroup||groupChain((S.ledgers[n]||{}).parent).includes(r.ledgerOrGroup))actual+=Math.abs(mv[n])}
+  ${rows.map(r=>{let actual=0;for(const n in mv){if(n===r.ledgerOrGroup||chainHas(groupChain((S.ledgers[n]||{}).parent),r.ledgerOrGroup))actual+=Math.abs(mv[n])}
    return `<tr><td>${esc(r.name)}</td><td>${esc(r.ledgerOrGroup)}</td><td class="r">${fmt(+r.amount||0)}</td><td class="r">${fmt(actual)}</td><td class="r">${fmt((+r.amount||0)-actual)}</td></tr>`}).join("")}</table></div>`}
  if(key==="batches"){const soon=rows.filter(r=>r.expiry&&r.expiry<=new Date(Date.now()+30*864e5).toISOString().slice(0,10));
   extra=soon.length?`<div class="warn mt">Expiry alert: ${soon.length} batch(es) expire within 30 days / already expired.</div>`:""}
@@ -2154,7 +2162,7 @@ function viewReportHub(kind){const bal=ledgerBalances("0000-01-01",period.to),mv
     ["Difference",sources-uses]].map(r=>`<tr><td>${r[0]}</td><td class="r">${fmt(r[1])}</td></tr>`).join(""));return}
  if(kind==="vat"||kind==="tds"){const isVat=kind==="vat";
   const rows=Object.keys(mv).filter(n=>isVat?/vat|mushak/i.test(n):/tds|vds|withholding|source tax/i.test(n));
-  const sales=Object.keys(mv).filter(n=>groupChain((S.ledgers[n]||{}).parent).includes("Sales Accounts"))
+  const sales=Object.keys(mv).filter(n=>chainHas(groupChain((S.ledgers[n]||{}).parent),"Sales Accounts"))
    .reduce((s,n)=>s+mv[n],0);
   $("main").innerHTML=head(isVat?"VAT (Mushak) Summary":"TDS / VDS Summary","Estimate from ledger names — not official filing • "+period.from+" to "+period.to)+
   `<div class="warn mb">Estimate only, based on ledgers named ${isVat?"VAT / Mushak":"TDS / VDS"}. Verify with your VAT/tax consultant before filing. Sales in period: ৳ ${fmt(sales)}</div>`+
@@ -2289,7 +2297,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.5";
+const APP_VERSION="2.8.6";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3115,8 +3123,9 @@ function _bottom(){return `<div class="prime-bottom noprint"><span><b>Q</b>: Qui
 
 const _ERP_ORDER=["Capital Account","Loans (Liability)","Current Liabilities","Fixed Assets","Investments","Current Assets","Branch / Divisions","Sales Accounts","Purchase Accounts","Direct Incomes","Direct Expenses","Indirect Incomes","Indirect Expenses","Misc. Expenses (ASSET)","Suspense A/c","Profit & Loss A/c"];
 function _primaryGroup(g){let cur=g||"Primary",guard=0;
- while(cur&&cur!=="Primary"&&guard++<20){const par=(S.groups&&S.groups[cur])||BUILTIN_GROUPS[cur]||"";
-  if(!par||par==="Primary")return cur;cur=par}return cur==="Primary"?"Primary":cur}
+ const canon=n=>Object.keys(BUILTIN_GROUPS).find(x=>grpEq(x,n))||n;
+ while(cur&&!grpEq(cur,"Primary")&&guard++<20){const par=groupParentOf(cur);
+  if(!par||grpEq(par,"Primary"))return canon(cur);cur=par}return grpEq(cur,"Primary")?"Primary":canon(cur)}
 function _fmtPeriod(from,to){const f=d=>{const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
  const p=String(d).split("-");return p.length===3?+p[2]+"-"+M[+p[1]-1]+"-"+p[0]:d};return f(from)+" to "+f(to)}
 function _erpShell(title,boxTitle,from,to,inner,grand){
@@ -3242,7 +3251,7 @@ function cbGroups(){
  const defs=[['Cash-in-hand','Cash-in-Hand'],['Bank Accounts','Bank Accounts']];
  return defs.map(([label,key])=>{
   const ledgers=Object.keys(S.ledgers)
-   .filter(n=>groupChain(S.ledgers[n].parent||'').includes(key))
+   .filter(n=>chainHas(groupChain(S.ledgers[n].parent||''),key))
    .sort((a,b)=>a.localeCompare(b))
    .map(n=>({name:n,bal:(totals[n]||{}).closing||0}));
   return{label,key,ledgers,bal:ledgers.reduce((s,r)=>s+r.bal,0)}});
@@ -3971,7 +3980,7 @@ document.addEventListener('keydown',e=>{
 /* Bank Allocations: cheque details when a bank ledger is in the voucher */
 const _save27=saveVoucher;
 saveVoucher=function(){if(vf&&!vf._bankDone){const{entries}=vfBuildEntries();
-  const bank=entries.find(e=>S.ledgers[e.ledger]&&(S.ledgers[e.ledger].parent==='Bank Accounts'));
+  const bank=entries.find(e=>S.ledgers[e.ledger]&&grpEq(S.ledgers[e.ledger].parent,'Bank Accounts'));
   if(bank&&['Payment','Receipt','Contra'].includes(vf.type)){vf._bankLedger=bank.ledger;vf._bankAmt=Math.abs(bank.amount);bankAllocPopup();return}}
  _save27();const v=S.vouchers[S.vouchers.length-1];if(v&&vf&&vf.bankAlloc)v.bankAlloc=vf.bankAlloc};
 window.bankAllocPopup=function(){const a=(vf.bankAlloc||{});stripTitle('Bank Allocations',company);
@@ -4046,9 +4055,9 @@ const _pl=viewPL;
 viewPL=function(){_pl();const mv=periodMovement(period.from,period.to);
  let sales=0,purch=0,di=0,de=0,ii=0,ie=0;
  for(const n in mv){const l=S.ledgers[n];if(!l)continue;const ch=groupChain(l.parent);
-  if(ch.includes('Sales Accounts'))sales+=mv[n];else if(ch.includes('Purchase Accounts'))purch+=-mv[n];
-  else if(ch.includes('Direct Incomes'))di+=mv[n];else if(ch.includes('Direct Expenses'))de+=-mv[n];
-  else if(ch.includes('Indirect Incomes'))ii+=mv[n];else if(ch.includes('Indirect Expenses'))ie+=-mv[n]}
+  if(chainHas(ch,'Sales Accounts'))sales+=mv[n];else if(chainHas(ch,'Purchase Accounts'))purch+=-mv[n];
+  else if(chainHas(ch,'Direct Incomes'))di+=mv[n];else if(chainHas(ch,'Direct Expenses'))de+=-mv[n];
+  else if(chainHas(ch,'Indirect Incomes'))ii+=mv[n];else if(chainHas(ch,'Indirect Expenses'))ie+=-mv[n]}
  const gross=sales+di-purch-de,net=gross+ii-ie;
  const el=document.querySelector('#main');if(el)el.insertAdjacentHTML('beforeend',
  `<div class="card mt"><table><tr><th>Particulars</th><th class="r">Amount</th></tr>
