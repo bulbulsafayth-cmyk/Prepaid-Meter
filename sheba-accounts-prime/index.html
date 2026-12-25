@@ -286,7 +286,7 @@ body{font-size:13.5px;background:#fff}
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.7</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.8</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -2139,7 +2139,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.8";
+const APP_VERSION="2.8.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3865,3 +3865,157 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat)escBeep()
 window.escBeep=escBeep;})();
 </script>
 </body></html>
+<script>
+/* ===== v2.8 Simple ERP9-style voucher entry (Afia) =====
+   Account/Party -> Particulars (visible rows) -> Amount -> Narration -> Accept.
+   No auto Dispatch / Bill-wise / Bank Allocation popups. */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.vch-body .inp,.vch-body textarea{background:#fff;border:1px solid #b9c6cc;border-radius:3px;min-height:26px;box-sizing:border-box}
+.vch-body .inp:focus,.vch-body textarea:focus{background:#fff3c4;border-color:#2f6fb2;outline:none}
+.vch-tbl td{padding:3px 6px}.vch-tbl .vf-pick{width:100%;max-width:none}
+.vch-tbl input.r-inp{width:100%;max-width:none}
+.vch-narr textarea{border:1px solid #b9c6cc;background:#fff}
+.selpanel{max-height:calc(100vh - 96px);overflow:auto}
+`;
+document.head.appendChild(st);
+const INV=["Sales","Purchase","Credit Note","Debit Note"];
+function blankRows(){
+ if(!vf)return;
+ if(vf.mode==="item"){if(!vf.items.length)vf.items=[{item:"",qty:"",rate:"",disc:""}];
+  if(!vf.items.some(i=>!i.item))vf.items.push({item:"",qty:"",rate:"",disc:""});
+  if(!vf.addLines.length)vf.addLines=[{ledger:"",amount:"",percent:""}];
+  if(!vf.addLines.some(a=>!a.ledger))vf.addLines.push({ledger:"",amount:"",percent:""});}
+ else if(vf.mode==="accounting"||vf.mode==="single"){
+  if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
+  if(!vf.parts.some(p=>!p.ledger))vf.parts.push({ledger:"",amount:""});}
+ else{if(!vf.lines.length)vf.lines=[{ledger:"",dr:"",cr:"",dc:"By"}];
+  if(!vf.lines.some(l=>!l.ledger))vf.lines.push({ledger:"",dr:"",cr:"",dc:"To"});}
+}
+function syncDom(){
+ if(!vf)return;
+ document.querySelectorAll(".vch-body .vf-pick").forEach(el=>{if(el.dataset.target)vfSetPick(el.dataset.target,el.value)});
+ document.querySelectorAll(".vch-body [data-amt]").forEach(el=>{
+  const p=el.dataset.amt.split("-"),ix=+p[1],v=el.value;
+  if(p[0]==="qty"&&vf.items[ix])vf.items[ix].qty=v;
+  else if(p[0]==="rate"&&vf.items[ix])vf.items[ix].rate=v;
+  else if(p[0]==="disc"&&vf.items[ix])vf.items[ix].disc=v;
+  else if(p[0]==="addpct"&&vf.addLines[ix])vf.addLines[ix].percent=v;
+  else if(p[0]==="addamt"&&vf.addLines[ix]){vf.addLines[ix].amount=v;if(v)vf.addLines[ix].percent=""}
+  else if(p[0]==="partamt"&&vf.parts[ix])vf.parts[ix].amount=v;
+  else if(p[0]==="dr"&&vf.lines[ix]){vf.lines[ix].dr=v;if(v){vf.lines[ix].cr="";vf.lines[ix].dc="To"}}
+  else if(p[0]==="cr"&&vf.lines[ix]){vf.lines[ix].cr=v;if(v){vf.lines[ix].dr="";vf.lines[ix].dc="By"}}
+ });
+ const narr=document.querySelector("[data-narr]");if(narr)vf.narration=narr.value;
+ const no=document.querySelector(".vch-nono input");if(no)vf.number=no.value.trim();
+ const dt=document.querySelector(".vch-datebox input");
+ if(dt&&window.vfParseDate){const p=vfParseDate(dt.value);if(p)vf.date=p}
+ if(vf.type==="Contra"&&vf.mode==="single"&&vf.parts[0])vf.fromAcc=vf.parts[0].ledger||vf.fromAcc;
+ vfDirty();
+}
+window.vfSyncDom=syncDom;
+const _render=renderVoucherForm;
+renderVoucherForm=function(){blankRows();_render()};
+const _form=voucherForm;
+voucherForm=function(type,id){_form(type,id);if(!vf)return;
+ vf._bankDone=true;vf._billDone=true;
+ if(id){const v=findVoucher(id);
+  if(v){const partyE=v.entries.find(e=>e.ledger===v.party);
+   const others=v.entries.filter(e=>e!==partyE);
+   if(INV.includes(vf.type)){
+    vf.mode=v.mode||((v.inventory||[]).length?"item":"accounting");
+    if(vf.mode==="accounting")vf.parts=others.map(e=>({ledger:e.ledger,amount:Math.abs(e.amount)}));
+    if(vf.mode==="voucher")vf.lines=v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",dc:e.amount>0?"By":"To"}));
+   }else if(vf.type==="Journal"){vf.mode="voucher";
+    vf.lines=v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",dc:e.amount>0?"By":"To"}));
+   }else{vf.mode=v.mode||"single";
+    if(vf.mode==="double")vf.lines=v.entries.map(e=>({ledger:e.ledger,dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",dc:e.amount>0?"By":"To"}));
+    else if(vf.type==="Contra"){const to=v.entries.find(e=>e.amount<0);
+     vf.toAcc=to?to.ledger:"";vf.parts=v.entries.filter(e=>e.amount>0).map(e=>({ledger:e.ledger,amount:e.amount}));
+     vf.fromAcc=(vf.parts[0]||{}).ledger||"";vf.party="";}
+    else if(vf.type==="Payment"){const acc=v.entries.find(e=>e.amount>0);
+     vf.accountLedger=acc?acc.ledger:vf.accountLedger;
+     vf.parts=v.entries.filter(e=>e.amount<0).map(e=>({ledger:e.ledger,amount:-e.amount}));
+     vf.party=(vf.parts[0]||{}).ledger||"";}
+    else if(vf.type==="Receipt"){const acc=v.entries.find(e=>e.amount<0);
+     vf.accountLedger=acc?acc.ledger:vf.accountLedger;
+     vf.parts=v.entries.filter(e=>e.amount>0).map(e=>({ledger:e.ledger,amount:e.amount}));
+     vf.party=(vf.parts[0]||{}).ledger||"";}
+   }
+  }
+ }
+ blankRows();renderVoucherForm();
+ setTimeout(()=>{const el=document.querySelector(".vch-body .vf-field");
+  if(el){el.focus();el.select&&el.select()}},60);
+};
+function focusEl(el){if(el)setTimeout(()=>{el.focus();el.select&&el.select()},30)}
+function focusSel(sel){focusEl(document.querySelector(sel))}
+vfFieldKey=function(e,el){
+ if(e.key==="Escape"){vfPickState=null;const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}return}
+ if(vfPickState&&el.dataset&&el.dataset.target===vfPickState.target){
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
+   const n=(vfPickState.list||[]).length;
+   if(n){vfPickState.sel=(vfPickState.sel+(e.key==="ArrowDown"?1:-1)+n)%n;vfPickRender()}return}
+  if(e.key==="Enter"&&el.value.trim()&&(vfPickState.list||[]).length){
+   e.preventDefault();vfPickChoose(vfPickState.sel);return}
+ }
+ if(e.key!=="Enter")return;
+ e.preventDefault();syncDom();vfPickState=null;
+ const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
+ if(el.dataset&&el.dataset.narr){vfAccept();return}
+ const target=el.dataset&&el.dataset.target;
+ if(target&&/^(part|item|add|line)-/.test(target)&&!el.value.trim()){
+  renderVoucherForm();focusSel("[data-narr]");return}
+ const amt=el.dataset&&el.dataset.amt;
+ if(amt){const q=amt.split("-"),ix=+q[1];
+  let added=false;
+  if(q[0]==="partamt"&&ix===vf.parts.length-1&&vf.parts[ix].ledger){vf.parts.push({ledger:"",amount:""});added=`part-${ix+1}`}
+  else if(q[0]==="addamt"&&ix===vf.addLines.length-1&&vf.addLines[ix].ledger){vf.addLines.push({ledger:"",amount:"",percent:""});added=`add-${ix+1}`}
+  else if((q[0]==="dr"||q[0]==="cr")&&ix===vf.lines.length-1&&vf.lines[ix].ledger){
+   vf.lines.push({ledger:"",dr:"",cr:"",dc:vf.lines[ix].dc==="By"?"To":"By"});added=`line-${ix+1}`}
+  else if(q[0]==="disc"&&ix===vf.items.length-1&&vf.items[ix].item){
+   vf.items.push({item:"",qty:"",rate:"",disc:""});added=`item-${ix+1}`}
+  renderVoucherForm();
+  if(added){focusSel(`[data-target="${added}"]`);return}
+  const els=[...document.querySelectorAll(".vch-body .vf-field")];
+  const cur=els.findIndex(x=>x.dataset&&x.dataset.amt===amt);
+  focusEl(els[cur+1]||document.querySelector("[data-narr]"));return}
+ const els=[...document.querySelectorAll(".vch-body .vf-field")];
+ const ix=els.indexOf(el);
+ if(ix>=0&&ix<els.length-1)focusEl(els[ix+1]);else focusSel("[data-narr]");
+};
+const _accept=vfAccept;
+vfAccept=function(){syncDom();blankRows();
+ const{entries}=vfBuildEntries();
+ const dr=entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
+ const cr=entries.filter(e=>e.amount>0).reduce((s,e)=>s+e.amount,0);
+ if(entries.length<2||dr<=0||Math.abs(dr-cr)>0.01){
+  alert("Entry complete হয়নি। Particulars আর Amount ঠিক করে দিন। Debit "+fmt(dr)+" / Credit "+fmt(cr));
+  renderVoucherForm();focusSel(".vch-body .vf-field");return}
+ if(INV.includes(vf.type)&&vf.mode!=="voucher"&&!vf.party){
+  alert("Party A/c name দিন।");renderVoucherForm();focusSel('[data-target="party"]');return}
+ _accept();
+};
+const _save=saveVoucher;
+saveVoucher=function(){syncDom();if(vf)vf._bankDone=true;
+ const mode=vf?vf.mode:"",id=vf?vf.id:null,before=S.vouchers.length;
+ _save();
+ const v=id?findVoucher(id):(S.vouchers.length>before?S.vouchers[S.vouchers.length-1]:null);
+ if(v&&mode)v.mode=mode;
+};
+document.addEventListener("input",e=>{
+ if(view!=="voucher"||!vf)return;
+ if(e.target.matches&&e.target.matches("[data-amt],[data-narr]")){
+  syncDom();const t=document.querySelector(".vch-total");
+  if(t)t.textContent=fmt(vfGrandTotal());
+ }
+},true);
+document.addEventListener("focusout",e=>{
+ if(view!=="voucher")return;
+ setTimeout(()=>{const a=document.activeElement;
+  if(!a||!a.classList||!a.classList.contains("vf-pick")){
+   vfPickState=null;const p=$("selPanel");
+   if(p){p.classList.remove("open");p.innerHTML=""}}},180);
+},true);
+})();
+</script>
