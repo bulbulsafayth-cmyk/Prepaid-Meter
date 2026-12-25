@@ -338,7 +338,7 @@ const GW_ITEMS=[
  {label:"C<b>H</b>art of Accounts",fn:"openLedgerSearch()",hk:"D-A-L"},
  {sec:"TRANSACTIONS"},
  {label:"<b>V</b>ouchers",fn:"openVoucherDirect()",hk:"V"},
- {label:"Day Boo<b>K</b>",fn:"go('daybook')",hk:"D-D"},
+ {label:"Day Boo<b>K</b>",fn:"openDayBook()",hk:"D-D"},
  {sec:"UTILITIES"},
  {label:"Ba<b>N</b>king",fn:"go('bankrec')"},
  {label:"Utilities",fn:"go('utilities')"},
@@ -384,7 +384,7 @@ function alterMenu(){openModal(`<h2>Alter</h2>
  ${[["Accounts Ledger Alter (A-L-A)","openLedgerAlter()"],["Accounts Group Alter (A-G-A)","go('groupalter')"],["Stock Item Alter (I-I-A)","go('stockalter')"],["Chart of Accounts (D-A-L)","openLedgerSearch()"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function moreReports(){openModal(`<h2>Display More Reports</h2>
- ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","go('daybook')"],["Cash / Bank Book (D-A-C)","cbSummary()"],["Group Summary","viewReportHub('group')"],["Sales Register","viewReportHub('salesreg')"],["Purchase Register","viewReportHub('purchasereg')"],["Outstanding / Due","go('outstanding')"],["Ageing Analysis","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Funds Flow","viewReportHub('fundsflow')"],["Banking Activities","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["VAT (Mushak) Summary — Estimate","viewReportHub('vat')"],["TDS / VDS Summary — Estimate","viewReportHub('tds')"],["Smart Dashboard","go('dashboard')"],["Edit Log","go('editlog')"],["Verify Data","viewReportHub('verify')"]]
+ ${[["Trial Balance (D-T)","go('trial')"],["Day Book (D-D)","openDayBook()"],["Cash / Bank Book (D-A-C)","cbSummary()"],["Group Summary","viewReportHub('group')"],["Sales Register","viewReportHub('salesreg')"],["Purchase Register","viewReportHub('purchasereg')"],["Outstanding / Due","go('outstanding')"],["Ageing Analysis","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Funds Flow","viewReportHub('fundsflow')"],["Banking Activities","go('bankrec')"],["Stock Item Analysis (D-I-M-I)","viewStockAnalysis()"],["Ratio Analysis","go('ratio')"],["VAT (Mushak) Summary — Estimate","viewReportHub('vat')"],["TDS / VDS Summary — Estimate","viewReportHub('tds')"],["Smart Dashboard","go('dashboard')"],["Edit Log","go('editlog')"],["Verify Data","viewReportHub('verify')"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}`)}
 function quitApp(){if(confirm("Quit Sheba Apex? Your data is saved on this PC.")){try{window.close()}catch(e){}toast("You can close this window now. Data is saved.")}}
 function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodMovement(period.from,period.to);
@@ -499,7 +499,15 @@ function voucherTable(list){if(!list.length)return'<p class="muted">No vouchers.
  list.map(v=>`<tr class="click" onclick="viewVoucher('${v.id}')"><td>${v.date}</td><td><span class="badge">${esc(v.type)}</span></td><td>${esc(v.number||"")}</td><td>${esc(v.party||"")}</td><td class="r">${fmt(v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0))}</td></tr>`).join("")+"</tbody></table></div>"}
 /* ---------- day book / voucher view ---------- */
 let dbFilter={from:"",to:"",q:"",type:""};
-function viewDayBook(){if(!dbFilter.from)dbFilter={from:period.from,to:period.to,q:"",type:""};
+function dhakaToday(){try{return new Intl.DateTimeFormat("en-CA",
+ {timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
+ catch(e){return today()}}
+/* D-D / Day Book entry: only today's vouchers by default (Afia 2026-12-25).
+   F2 or the From-To boxes then choose any other date/period. */
+function openDayBook(){const t=dhakaToday();
+ dbFilter={from:t,to:t,q:"",type:""};go("daybook")}
+function viewDayBook(){if(!dbFilter.from){const t=dhakaToday();
+ dbFilter={from:t,to:t,q:"",type:""}};
  const list=S.vouchers.filter(v=>v.date>=dbFilter.from&&v.date<=dbFilter.to&&(!dbFilter.type||v.type===dbFilter.type)&&
   (!dbFilter.q||JSON.stringify(v).toLowerCase().includes(dbFilter.q.toLowerCase())))
   .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
@@ -1691,7 +1699,7 @@ function dashConfig(){ensureSettings();const labels={sales:"Sales",purchase:"Pur
  <p class="row mt"><button class="btn" onclick="closeModal();go('dashboard')">Apply</button></p>`)}
 /* ---------- SmartFind ---------- */
 function smartFindResults(q){q=(q||"").trim().toLowerCase();if(!q)return{reports:[],ledgers:[],items:[],vouchers:[]};
- const reports=[["Dashboard","go('dashboard')"],["Day Book","go('daybook')"],["Trial Balance","go('trial')"],["Balance Sheet","go('bs')"],
+ const reports=[["Dashboard","go('dashboard')"],["Day Book","openDayBook()"],["Trial Balance","go('trial')"],["Balance Sheet","go('bs')"],
  ["Profit & Loss","go('pl')"],["Stock Summary","go('stock')"],["Banking Activities","go('bankrec')"],["Outstanding","go('outstanding')"],
  ["Ageing","viewReportHub('ageing')"],["Cash Flow","viewReportHub('cashflow')"],["Edit Log","go('editlog')"],["Ratio Analysis","go('ratio')"]]
  .filter(r=>r[0].toLowerCase().includes(q));
@@ -2233,7 +2241,7 @@ function goToResults(q){q=(q||"").toLowerCase();
  const ledgers=Object.keys(S.ledgers).filter(n=>n.toLowerCase().includes(q)).slice(0,12);
  const vouchers=q?S.vouchers.filter(v=>(v.party+" "+v.type+" "+v.number).toLowerCase().includes(q)).slice(0,8):[];
  $("gotoR").innerHTML=
-  reports.map(r=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('${r[1]}')">${r[0]}</button></p>`).join("")+
+  reports.map(r=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${r[1]==="daybook"?"openDayBook()":`go('${r[1]}')`}">${r[0]}</button></p>`).join("")+
   ledgers.map(n=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();ledgerStatement('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}</button></p>`).join("")+
   vouchers.map(v=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewVoucher('${v.id}')">${v.date} ${esc(v.type)} ${esc(v.number||"")} — ${esc(v.party||"")}</button></p>`).join("")}
 document.addEventListener("keydown",e=>{
@@ -2276,7 +2284,7 @@ document.addEventListener("keydown",e=>{
  e.preventDefault();q.focus();chartFilter.q+=e.key;q.value=chartFilter.q;chartSel=0;renderChartRows()},true);
 const SEQ_ACTIONS={"S":()=>go("stock"),"DAL":()=>openLedgerSearch(),
  "DT":()=>go("trial"),"DB":()=>go("bs"),"DP":()=>go("pl"),"DS":()=>go("stock"),
- "DD":()=>go("daybook"),"DIMI":()=>viewStockAnalysis(),"IIA":()=>go("stockalter"),
+ "DD":()=>openDayBook(),"DIMI":()=>viewStockAnalysis(),"IIA":()=>go("stockalter"),
  "AGA":()=>go("groupalter"),"ALA":()=>openLedgerAlter(),"V":()=>openVoucherDirect()};
 const SEQ_HINTS={"D":"<b>Display</b> › press <b>A</b> Account Books &nbsp;•&nbsp; <b>I</b> Inventory Books &nbsp;•&nbsp; <b>T</b> Trial Balance &nbsp;•&nbsp; <b>B</b> Balance Sheet &nbsp;•&nbsp; <b>P</b> Profit &amp; Loss &nbsp;•&nbsp; <b>S</b> Stock &nbsp;•&nbsp; <b>D</b> Day Book &nbsp;•&nbsp; Esc cancel",
  "DA":"<b>Display › Account Books</b> › press <b>L</b> Ledger &nbsp;•&nbsp; Esc cancel",
@@ -2309,7 +2317,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.10";
+const APP_VERSION="2.8.11";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2391,14 +2399,15 @@ function periodModal(){stripTitle("Change Current Date",company);
  openModal(`<div class="prime datebox"><h2>Current Date</h2>
  <div class="ynrow"><span>Current Date</span><span>: <input type="date" id="curDateInp" class="dfield" value="${curDate()}"></span></div>
  <div class="ynsec">Current Period</div>
- <div class="ynrow"><span>From</span><span>: <input type="date" id="pFrom" value="${period.from}"></span></div>
- <div class="ynrow"><span>To</span><span>: <input type="date" id="pTo" value="${period.to}"></span></div>
+ <div class="ynrow"><span>From</span><span>: <input type="date" id="pFrom" value="${view==="daybook"&&dbFilter.from?dbFilter.from:period.from}"></span></div>
+ <div class="ynrow"><span>To</span><span>: <input type="date" id="pTo" value="${view==="daybook"&&dbFilter.to?dbFilter.to:period.to}"></span></div>
  ${popBar([["Q","Quit","closeModal()"],["A","Accept","acceptDate()"]])}</div>`);
  setTimeout(()=>{const el=$("curDateInp");if(el){el.focus();el.select&&el.select()}},50)}
 function acceptDate(){const v=$("curDateInp").value;if(v){curDateVal=v;
   localStorage.setItem("sap-current-date",v)}
  period={from:$("pFrom").value||period.from,to:$("pTo").value||period.to};
  localStorage.setItem("sap-period",JSON.stringify(period));
+ if(view==="daybook"){dbFilter.from=period.from;dbFilter.to=period.to}
  $("compSub").textContent="";closeModal();
  if(view==="voucher"&&vf&&!vf.id){vf.date=curDate();renderVoucherForm()}
  else go(view==="voucher"?"gateway":view)}
@@ -2608,7 +2617,7 @@ function vfSaveMoreDetails(){const g=id=>{const e=$(id);return e?e.value:undefin
  vf.currency=g("mdCur")||vf.currency;vf.rate=g("mdRate")||vf.rate;vf.reversal=g("mdRev")||"";
  vfDirty();closeModal();renderVoucherForm()}
 function vfRelatedReports(){openModal(`<div class="prime" style="width:min(460px,96%)"><h2>Related Reports</h2>
- ${[["Day Book","go('daybook')"],["Ledger Statement","vf.party?ledgerStatement(vf.party):openLedgerSearch()"],
+ ${[["Day Book","openDayBook()"],["Ledger Statement","vf.party?ledgerStatement(vf.party):openLedgerSearch()"],
     ["Trial Balance","go('trial')"],["Profit & Loss A/c","go('pl')"],["Balance Sheet","go('bs')"],
     ["Outstanding / Due","go('outstanding')"],["Stock Summary","go('stock')"]]
   .map(x=>`<div class="vtrow" onclick="closeModal();${x[1]}"><span>${x[0]}</span></div>`).join("")}
