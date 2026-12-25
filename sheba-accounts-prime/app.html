@@ -2306,7 +2306,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.7";
+const APP_VERSION="2.8.8";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3622,8 +3622,8 @@ function nextNo(type){let mx=0;for(const v of S.vouchers)if(v.type===type){const
 function balLine(name,label){label=label||"Current balance";if(name&&S.ledgers[name]){const b=ledgerBalanceNow(name);
   return `<div class="curbal">${label} <span style="margin-left:74px">: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</span></div>`}
  return `<div class="curbal">${label} <span style="margin-left:74px">:</span></div>`}
-function pick(target,value,kind){return `<input class="inp vf-field vf-pick" data-target="${target}" data-kind="${kind||"ledger"}"
- value="${esc(value||"")}" placeholder="${kind==="item"?"Name of Item":""}" autocomplete="off" onfocus="vfPick(this)" oninput="vfDirty();vfPick(this)"
+function pick(target,value,kind,ph){return `<input class="inp vf-field vf-pick" data-target="${target}" data-kind="${kind||"ledger"}"
+ value="${esc(value||"")}" placeholder="${esc(ph||(kind==="item"?"Name of Item":""))}" autocomplete="off" onfocus="vfPick(this)" oninput="vfDirty();vfPick(this)"
  onkeydown="vfFieldKey(event,this)" onchange="vfSetPick('${target}',this.value)">`}
 function amt(target,value,extra){return `<input class="inp vf-field r-inp" data-amt="${target}" type="number" step="any"
  value="${value===0?"0":(value||"")}" ${extra||""} onkeydown="vfFieldKey(event,this)">`}
@@ -3717,14 +3717,16 @@ renderVoucherForm=function(){if(!vf)return;
   body=`<table class="vch-tbl"><colgroup><col><col style="width:112px"><col style="width:112px"><col style="width:48px">${disc?'<col style="width:92px">':""}<col style="width:152px"></colgroup><thead><tr><th>Name of Item</th><th class="r">Quantity</th>
    <th class="r">Rate</th><th>per</th>${disc?'<th class="r">Disc.</th>':""}<th class="r">Amount</th></tr></thead><tbody>
   ${vf.items.map((i,ix)=>{const a=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);
-   return `<tr><td>${pick("item-"+ix,i.item,"item")}${i.item?`<div class="onh">${fmt(stockOnHand(i.item))} ${esc((S.stock[i.item]||{}).unit||"")}</div>`:""}</td>
+   if(!i.item)return `<tr><td>${pick("item-"+ix,i.item,"item")}</td><td></td><td></td><td></td>${disc?"<td></td>":""}<td></td></tr>`;
+   return `<tr><td>${pick("item-"+ix,i.item,"item")}<div class="onh">${fmt(stockOnHand(i.item))} ${esc((S.stock[i.item]||{}).unit||"")}</div></td>
    <td class="r">${amt("qty-"+ix,i.qty)}</td><td class="r">${amt("rate-"+ix,i.rate)}</td>
    <td>${esc((S.stock[i.item]||{}).unit||"")}</td>
    ${disc?`<td class="r">${amt("disc-"+ix,i.disc)}</td>`:""}
    <td class="r" data-amtcell="${ix}">${a?fmt(a):""}</td></tr>`}).join("")}
-  ${vf.addLines.map((a,ix)=>`<tr><td>${pick("add-"+ix,a.ledger)}</td><td></td>
-   <td class="r">${amt("addpct-"+ix,a.percent)}</td><td>${a.percent?"%":""}</td>${disc?"<td></td>":""}
-   <td class="r">${amt("addamt-"+ix,a.percent?Math.round(a._amt*100)/100:a.amount)}</td></tr>`).join("")}
+  ${vf.addLines.map((a,ix)=>a.ledger?`<tr><td>${pick("add-"+ix,a.ledger,"ledger","Additional ledger (Discount / Charge)")}</td><td></td>
+   <td class="r">${amt("addpct-"+ix,a.percent)}</td><td>%</td>${disc?"<td></td>":""}
+   <td class="r">${amt("addamt-"+ix,a.percent?Math.round(a._amt*100)/100:a.amount)}</td></tr>`
+   :`<tr><td>${pick("add-"+ix,a.ledger,"ledger","Additional ledger (Discount / Charge)")}</td><td></td><td></td><td></td>${disc?"<td></td>":""}<td></td></tr>`).join("")}
   </tbody></table>`;
   if(["Sales","Purchase"].includes(vf.type)){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
    const units=[...new Set(vf.items.filter(i=>i.item).map(i=>(S.stock[i.item]||{}).unit||""))];
@@ -4310,5 +4312,168 @@ document.addEventListener("focusout",e=>{
    vfPickState=null;const p=$("selPanel");
    if(p){p.classList.remove("open");p.innerHTML=""}}},180);
 },true);
+})();
+</script>
+<script>
+/* ===== v2.8.8 Sales entry: full-name autocomplete, rate auto-fill (Afia screenshot) =====
+   Partial typed name (nihal / sales vi) resolves to full master name on Enter
+   or leaving the field; item Rate auto-fills from last sale/purchase rate. */
+(function(){
+function pickKind(target){return /^item-/.test(target)?"item":"ledger"}
+function masterNames(kind){return kind==="item"?stockItemNames():Object.keys(S.ledgers).sort()}
+function resolveName(kind,value){
+ const q=(value||"").trim();if(!q)return "";
+ const names=masterNames(kind),ql=q.toLowerCase();
+ const exact=names.find(n=>n.toLowerCase()===ql);if(exact)return exact;
+ return names.find(n=>n.toLowerCase().startsWith(ql))
+     || names.find(n=>n.toLowerCase().includes(ql)) || "";
+}
+window.vfResolveName=resolveName;
+/* ---- last-rate index: built once, updated on save, no per-keystroke scan ---- */
+let _rateCache={key:"",sale:{},purch:{},inward:{}};
+function rateKey(){const v=S.vouchers;return company+"|"+v.length+"|"+(v.length?v[v.length-1].id||"":"")}
+function rateOf(i){const q=Math.abs(+i.qty||0);
+ return Math.abs(+i.rate||0)||(q?Math.abs(+i.amount||0)/q:0)}
+function indexVoucher(v,seq){
+ if(!v||v.cancelled)return;
+ const bucket=["Sales","Credit Note"].includes(v.type)?_rateCache.sale
+   :["Purchase","Debit Note"].includes(v.type)?_rateCache.purch:null;
+ for(const i of(v.inventory||[])){if(!i.item)continue;const r=rateOf(i);
+  if(bucket&&r>0){const cur=bucket[i.item];
+   if(!cur||v.date>cur.date||(v.date===cur.date&&seq>=cur.seq))
+    bucket[i.item]={date:v.date||"",seq,rate:r}}
+  if(invDir(v,i)>0){const w=_rateCache.inward[i.item]||(_rateCache.inward[i.item]={qty:0,value:0});
+   w.qty+=Math.abs(+i.qty||0);w.value+=Math.abs(+i.amount||0)||Math.abs(+i.qty||0)*r}}}
+function rateIndex(){
+ if(_rateCache.key!==rateKey()){
+  _rateCache={key:rateKey(),sale:{},purch:{},inward:{}};
+  S.vouchers.forEach((v,ix)=>indexVoucher(v,ix))}
+ return _rateCache}
+function avgCost(name){const c=rateIndex(),o=stockOpening(name),w=c.inward[name]||{qty:0,value:0};
+ const q=o.qty+w.qty;return q>0?(o.value+w.value)/q:0}
+function lastRate(name){
+ const c=rateIndex(),saleSide=["Sales","Credit Note"].includes(vf.type);
+ const first=saleSide?c.sale[name]:c.purch[name];
+ const second=saleSide?c.purch[name]:c.sale[name];
+ return (first&&first.rate)||(second&&second.rate)||avgCost(name)||""}
+window.vfLastRate=lastRate;
+/* ---- vfSetPick resolves partial -> full master name (+ rate auto-fill) ---- */
+const _setPick=vfSetPick;
+vfSetPick=function(target,value){
+ const typed=(value||"").trim();
+ const resolved=typed?resolveName(pickKind(target),typed):"";
+ const final=resolved||typed;
+ let prevItem=null,ix=-1;
+ if(/^item-/.test(target)){ix=+target.slice(5);
+  prevItem=vf&&vf.items[ix]?vf.items[ix].item:null}
+ _setPick(target,final);
+ if(resolved){const el=document.querySelector(`[data-target="${target}"]`);
+  if(el&&el.value!==resolved)el.value=resolved}
+ if(ix>=0&&vf&&vf.items[ix]&&resolved){
+  const row=vf.items[ix];
+  if(!row.rate||+row.rate===+row._autoRate||prevItem!==resolved&&+row.rate===+row._autoRate){
+   const r=lastRate(resolved);
+   if(r){row.rate=Math.round(r*100)/100;row._autoRate=row.rate}}}
+ return final};
+function fieldValue(target){
+ if(target==="party")return vf.party;
+ if(target==="accountLedger")return vf.accountLedger;
+ if(target==="fromAcc")return vf.fromAcc;
+ if(target==="toAcc")return vf.toAcc;
+ const m=target.match(/^(item|add|part|line)-(\d+)$/);if(!m)return "";
+ const arr={item:vf.items,add:vf.addLines,part:vf.parts,line:vf.lines}[m[1]];
+ const row=arr[+m[2]];return row?(m[1]==="item"?row.item:row.ledger)||"":""}
+function resolveAllPicks(){
+ if(!vf)return true;
+ const targets=["party","accountLedger","fromAcc","toAcc"];
+ (vf.items||[]).forEach((_,i)=>targets.push("item-"+i));
+ (vf.addLines||[]).forEach((_,i)=>targets.push("add-"+i));
+ (vf.parts||[]).forEach((_,i)=>targets.push("part-"+i));
+ (vf.lines||[]).forEach((_,i)=>targets.push("line-"+i));
+ for(const t of targets){
+  const val=(fieldValue(t)||"").trim();if(!val)continue;
+  const kind=pickKind(t),resolved=resolveName(kind,val);
+  if(!resolved){
+   alert("Please select a valid "+(kind==="item"?"stock item":"ledger")+" from the list: "+val);
+   renderVoucherForm();
+   setTimeout(()=>{const el=document.querySelector(`[data-target="${t}"]`);
+    if(el){el.focus();el.select&&el.select();vfPick(el)}},40);
+   return false}
+  if(resolved!==val)vfSetPick(t,resolved)}
+ return true}
+window.vfResolveAllPicks=resolveAllPicks;
+function logicalNext(target){
+ if(/^item-(\d+)$/.test(target))return `[data-amt="qty-${target.slice(5)}"]`;
+ if(/^add-(\d+)$/.test(target))return `[data-amt="addpct-${target.slice(4)}"]`;
+ if(/^part-(\d+)$/.test(target))return `[data-amt="partamt-${target.slice(5)}"]`;
+ if(/^line-(\d+)$/.test(target))return `[data-amt="dr-${target.slice(5)}"]`;
+ if(target==="party")return document.querySelector('[data-target="accountLedger"]')
+   ?'[data-target="accountLedger"]':'[data-target="part-0"]';
+ if(target==="accountLedger")return document.querySelector('[data-target="item-0"]')
+   ?'[data-target="item-0"]':'[data-target="part-0"]';
+ return null}
+function focusSel2(sel){if(!sel)return;setTimeout(()=>{const el=document.querySelector(sel);
+ if(el){el.focus();el.select&&el.select()}},40)}
+/* Enter on a pick field: resolve partial (or arrow-selected row); no match = stay */
+const _fieldKey=vfFieldKey;
+vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&el.dataset&&el.dataset.target&&el.value.trim()){
+  const target=el.dataset.target,kind=el.dataset.kind||pickKind(target);
+  const typed=el.value.trim();
+  let resolved="";
+  if(vfPickState&&vfPickState.target===target&&(vfPickState.list||[]).length
+     &&vfPickState.sel>0)resolved=vfPickState.list[vfPickState.sel];
+  else resolved=resolveName(kind,typed);
+  e.preventDefault();
+  if(!resolved){
+   alert("No "+(kind==="item"?"stock item":"ledger")+" found for: "+typed
+     +". Please select from the list or Create.");
+   vfPick(el);return}
+  vfSetPick(target,resolved);vfPickState=null;
+  const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
+  renderVoucherForm();
+  focusSel2(logicalNext(target)||"[data-narr]");
+  return}
+ _fieldKey(e,el)};
+/* Leaving a pick field (Tab / mouse click): resolve partial -> full name */
+document.addEventListener("focusout",e=>{
+ if(view!=="voucher"||!vf)return;
+ const el=e.target;
+ if(!el.classList||!el.classList.contains("vf-pick")||!el.dataset.target)return;
+ const target=el.dataset.target,typed=el.value.trim();
+ if(!typed)return;
+ const resolved=resolveName(el.dataset.kind||pickKind(target),typed);
+ if(!resolved||resolved===typed)return;
+ setTimeout(()=>{
+  if(view!=="voucher"||!vf)return;
+  const dest=document.activeElement;
+  vfSetPick(target,resolved);vfPickState=null;
+  renderVoucherForm();
+  /* Tab from item/add landed past the then-hidden boxes: go to qty / % */
+  if(/^item-/.test(target)&&(!dest||!dest.dataset||!dest.dataset.amt))
+   return focusSel2(logicalNext(target));
+  if(/^add-/.test(target)&&(!dest||dest.dataset&&dest.dataset.narr))
+   return focusSel2(logicalNext(target));
+  if(dest&&dest.dataset&&dest.dataset.target)
+   return focusSel2(`[data-target="${dest.dataset.target}"]`);
+  if(dest&&dest.dataset&&dest.dataset.amt)
+   return focusSel2(`[data-amt="${dest.dataset.amt}"]`);
+  if(dest&&dest.dataset&&dest.dataset.narr)return focusSel2("[data-narr]");
+  focusSel2(logicalNext(target));
+ },30);
+},true);
+/* Accept / Save: never save partial non-existent names silently */
+const _accept2=vfAccept;
+vfAccept=function(){if(window.vfSyncDom)vfSyncDom();
+ if(!resolveAllPicks())return;_accept2()};
+const _save2=saveVoucher;
+saveVoucher=function(){
+ if(window.vfSyncDom)vfSyncDom();
+ if(!resolveAllPicks())return;
+ const id=vf?vf.id:null,before=S.vouchers.length;
+ _save2();
+ const v=id?findVoucher(id):(S.vouchers.length>before?S.vouchers[S.vouchers.length-1]:null);
+ if(v&&_rateCache.key){indexVoucher(v,S.vouchers.length);
+  _rateCache.key=rateKey()}};
 })();
 </script>
