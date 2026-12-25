@@ -286,7 +286,7 @@ body{font-size:13.5px;background:#fff}
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.6</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.7</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -2117,7 +2117,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.6.2";
+const APP_VERSION="2.7.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3682,6 +3682,105 @@ voucherForm=function(type,id){_vf26(type,id);if(!vf)return;
  renderVoucherForm();
  setTimeout(()=>{const el=document.querySelector(".vch-body .vf-field");
   if(el){el.focus();el.select&&el.select()}},60)};
+})();
+
+/* ===== v2.7 audit batch: report configure/print/export, switch-to, bank allocations, dispatch auto ===== */
+(function(){
+let _viewHist=[];const _go27=go;
+go=function(v,arg){if(view&&view!==v)_viewHist.push(view);if(_viewHist.length>20)_viewHist.shift();_go27(v,arg)};
+window.reportConfigure=function(){const c=JSON.parse(localStorage.getItem('sap-report-cfg')||'{}');
+ openModal(`<h2>Configure (F12) — Report</h2>
+ ${[['detailed','Show detailed (Alt+F5)'],['narration','Show narration'],['zebra','Stripe view'],['totals','Show grand total'],['company','Show company name'],['period','Show period']].map(x=>`<div class="ynrow"><span>${x[1]}</span><select class="inp" id="rc-${x[0]}" style="width:90px"><option ${c[x[0]]!==false?'selected':''}>Yes</option><option ${c[x[0]]===false?'selected':''}>No</option></select></div>`).join('')}
+ <p class="row mt"><button class="btn" onclick="reportConfigureSave()">Accept</button><button class="btn2" onclick="closeModal()">Quit</button></p>`)};
+window.reportConfigureSave=function(){const c={};['detailed','narration','zebra','totals','company','period'].forEach(k=>c[k]=$('rc-'+k).value==='Yes');
+ localStorage.setItem('sap-report-cfg',JSON.stringify(c));document.body.classList.toggle('no-zebra',!c.zebra);closeModal();_go27(view);toast('Report configuration saved')};
+window.exportCurrentReport=function(){const rows=[...document.querySelectorAll('#main table tr')].map(tr=>[...tr.children].map(td=>'"'+td.innerText.replace(/"/g,'""').replace(/\n/g,' ')+'"').join(','));
+ if(!rows.length)return toast('Nothing to export on this screen');
+ download('Sheba-Apex-'+view+'-'+today()+'.csv',rows.join('\n'),'text/csv');toast('Exported current report (CSV)')};
+window.shareCurrentReport=function(){const t=document.querySelector('#main h1')?.innerText||'Sheba Apex Report';
+ const body=[...document.querySelectorAll('#main table tr')].slice(0,60).map(tr=>[...tr.children].map(td=>td.innerText).join('  ')).join('\n');
+ location.href='mailto:?subject='+encodeURIComponent(company+' — '+t)+'&body='+encodeURIComponent(body)};
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.key.toLowerCase()==='g'){e.preventDefault();const prev=_viewHist.pop();if(prev)_go27(prev);else toast('No previous screen to switch to');return}
+ if(e.altKey&&e.key==='F2'){e.preventDefault();periodModal();return}
+ if(e.ctrlKey&&e.key==='F3'){e.preventDefault();if(confirm('Shut Company?'))go('gateway');return}
+ if(e.key==='F12'&&view!=='voucher'&&!document.querySelector('.stk-wrap')&&!document.querySelector('.cb-wrap')){e.preventDefault();reportConfigure();return}
+ if(e.altKey&&e.key.toLowerCase()==='e'&&view!=='voucher'){e.preventDefault();exportCurrentReport();return}
+ if(e.altKey&&e.key.toLowerCase()==='m'&&view!=='voucher'){e.preventDefault();shareCurrentReport();return}
+},true);
+/* Bank Allocations: cheque details when a bank ledger is in the voucher */
+const _save27=saveVoucher;
+saveVoucher=function(){if(vf&&!vf._bankDone){const{entries}=vfBuildEntries();
+  const bank=entries.find(e=>S.ledgers[e.ledger]&&(S.ledgers[e.ledger].parent==='Bank Accounts'));
+  if(bank&&['Payment','Receipt','Contra'].includes(vf.type)){vf._bankLedger=bank.ledger;vf._bankAmt=Math.abs(bank.amount);bankAllocPopup();return}}
+ _save27();const v=S.vouchers[S.vouchers.length-1];if(v&&vf&&vf.bankAlloc)v.bankAlloc=vf.bankAlloc};
+window.bankAllocPopup=function(){const a=(vf.bankAlloc||{});stripTitle('Bank Allocations',company);
+ openModal(`<div class="prime" style="width:min(640px,96%)"><h2>Bank Allocations</h2>
+ <div class="ynrow"><span>Bank</span><span>: <b>${esc(vf._bankLedger||'')}</b></span></div>
+ <table class="vch-tbl"><thead><tr><th>Transaction Type</th><th>Instrument No.</th><th>Instrument Date</th><th class="r">Amount</th></tr></thead>
+ <tbody><tr><td><select class="inp" id="baType">${['Cheque','DD','Electronic Transfer','Card','Other'].map(t=>`<option ${a.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
+ <td><input class="inp" id="baNo" value="${esc(a.no||'')}"></td>
+ <td><input class="inp" id="baDate" value="${a.date?fmtDate(a.date):fmtDate(vf.date)}"></td>
+ <td class="r"><input class="inp r-inp" id="baAmt" type="number" value="${a.amount||vf._bankAmt||''}"></td></tr></tbody></table>
+ ${popBar([['Q','Quit',"closeModal()"],['A','Accept',"bankAllocAccept()"]])}</div>`)};
+window.bankAllocAccept=function(){vf.bankAlloc={type:$('baType').value,no:$('baNo').value,date:parseDate($('baDate').value)||vf.date,amount:+$('baAmt').value||0,ledger:vf._bankLedger};
+ vf._bankDone=true;closeModal();saveVoucher()};
+/* Dispatch/Party details auto-popup after Party on Sales (F12 dispatchDetails on) */
+const _pick27=window.vfSetPick;
+if(_pick27)window.vfSetPick=function(t,v){_pick27(t,v);
+ if(t==='party'&&vf&&vf.type==='Sales'&&!vf._dispatchDone&&(vfCfg().dispatchDetails!==false)){vf._dispatchDone=true;setTimeout(()=>vfDispatchPopup(),80)}};
+})();
+
+/* ===== v2.7 audit batch 2: share, masters menu, unused delete, company profile, amount in words ===== */
+(function(){
+window.whatsappShare=function(){const t=document.querySelector('#main h1')?.innerText||'Report';
+ const body=company+' — '+t+'\n'+[...document.querySelectorAll('#main table tr')].slice(0,30).map(tr=>[...tr.children].map(td=>td.innerText).join('  ')).join('\n');
+ window.open('https://wa.me/?text='+encodeURIComponent(body),'_blank')};
+shareMenu=function(){openModal(`<h2>Share (M)</h2>
+ ${[['WhatsApp (current report)','whatsappShare()'],['Email (current report)','shareCurrentReport()'],['Export Current Report (CSV)','exportCurrentReport()'],['Print / Save as PDF','window.print()'],['Invoice Templates','invoiceSettingsModal()']]
+ .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join('')}`)};
+const masterItems=()=>[['Ledger','ledgerForm()'],['Group','groupForm()'],['Stock Item','stockForm()'],['Voucher Type',"viewModule('voucherTypes')"],['Cost Centre',"viewModule('costCentres')"],['Cost Category',"viewModule('costCategories')"],['Stock Group',"viewModule('stockGroups')"],['Godown',"viewModule('godowns')"],['Unit',"viewModule('units')"],['Currency',"viewModule('currencies')"],['Price List',"viewModule('priceLists')"],['Budget',"viewModule('budgets')"],['Scenario',"viewModule('scenarios')"],['Users & Permissions',"viewModule('users')"]];
+createMenu=function(){openModal(`<h2>Create</h2><div style="columns:2">${masterItems().map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join('')}
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();openVoucherDirect()">Voucher (F4–F9)</button></p></div>`)};
+alterMenu=function(){openModal(`<h2>Alter</h2><div style="columns:2">
+ ${[['Accounts Ledger Alter (A-L-A)','openLedgerAlter()'],['Accounts Group Alter (A-G-A)',"go('groupalter')"],['Stock Item Alter (I-I-A)',"go('stockalter')"],['Chart of Accounts (D-A-L)','openLedgerSearch()'],['Company Profile','companyProfileModal()'],['Unused Masters — Delete','unusedMastersModal()'],...masterItems().slice(3)]
+ .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join('')}</div>`)};
+window.unusedMastersModal=function(){const used=new Set(),usedItem=new Set();
+ for(const v of S.vouchers){for(const e of v.entries)used.add(e.ledger);for(const i of(v.inventory||[]))usedItem.add(i.item)}
+ const ul=Object.keys(S.ledgers).filter(n=>!used.has(n)&&!(+S.ledgers[n].opening));
+ const ui=Object.keys(S.stock||{}).filter(n=>!usedItem.has(n)&&!(+S.stock[n].openingQty));
+ openModal(`<h2>Unused Masters</h2><p class="muted">No vouchers, no opening balance. Delete is blocked for used masters.</p>
+ <p><b>Ledgers:</b> ${ul.length} &nbsp; <b>Stock Items:</b> ${ui.length}</p>
+ <div style="max-height:300px;overflow:auto"><table><tr><th>Type</th><th>Name</th><th></th></tr>
+ ${ul.slice(0,200).map(n=>`<tr><td>Ledger</td><td>${esc(n)}</td><td><button class="btn2" onclick="deleteUnusedMaster('ledger','${esc(n).replace(/'/g,"\\'")}')">Delete</button></td></tr>`).join('')}
+ ${ui.slice(0,200).map(n=>`<tr><td>Stock Item</td><td>${esc(n)}</td><td><button class="btn2" onclick="deleteUnusedMaster('stock','${esc(n).replace(/'/g,"\\'")}')">Delete</button></td></tr>`).join('')}
+ </table></div>`)};
+window.deleteUnusedMaster=function(kind,name){if(!confirm('Delete unused '+kind+' "'+name+'"?'))return;
+ if(kind==='ledger')delete S.ledgers[name];else delete S.stock[name];
+ audit('Delete Unused Master',kind+' '+name);save();unusedMastersModal();toast('Deleted '+name)};
+window.companyProfileModal=function(){ensureSettings();const c=S.settings.companyProfile||{};
+ openModal(`<h2>Company Profile</h2>
+ ${[['address','Address'],['phone','Phone'],['email','Email'],['bin','BIN / TIN'],['currency','Base Currency'],['fyStart','Financial Year Starts (MM-DD)'],['terms','Invoice Terms']]
+ .map(x=>`<label style="display:block;margin:8px 0">${x[1]}<input class="inp" id="cp-${x[0]}" value="${esc(c[x[0]]||(x[0]==='currency'?'BDT':x[0]==='fyStart'?'01-01':''))}"></label>`).join('')}
+ <p class="row mt"><button class="btn" onclick="companyProfileSave()">Accept</button><button class="btn2" onclick="closeModal()">Quit</button></p>`)};
+window.companyProfileSave=function(){ensureSettings();const c={};
+ ['address','phone','email','bin','currency','fyStart','terms'].forEach(k=>c[k]=$('cp-'+k).value);
+ S.settings.companyProfile=c;audit('Company Profile','updated');save();closeModal();toast('Company profile saved')};
+window.amountInWords=function(n){const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+ const b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+ const two=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:'');
+ const three=x=>(x>=100?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?two(x%100):'');
+ n=Math.round(Math.abs(n));if(!n)return'Zero Taka Only';
+ let out='';const cr=Math.floor(n/1e7),lk=Math.floor(n%1e7/1e5),th=Math.floor(n%1e5/1e3),rest=n%1e3;
+ if(cr)out+=three(cr)+' Crore ';if(lk)out+=two(lk)+' Lakh ';if(th)out+=two(th)+' Thousand ';if(rest)out+=three(rest)+' ';
+ return out.trim()+' Taka Only'};
+const _inv27=printInvoice;
+printInvoice=function(id){_inv27(id);const v=findVoucher(id);if(!v)return;ensureSettings();
+ const total=v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);const c=S.settings.companyProfile||{};
+ const el=document.querySelector('.invoice');if(!el)return;
+ el.insertAdjacentHTML('beforeend',`<p class="mt"><b>Amount in words:</b> ${amountInWords(total)}</p>
+ ${c.address?`<p class="muted">${esc(company)} • ${esc(c.address)}${c.phone?' • '+esc(c.phone):''}${c.bin?' • BIN/TIN: '+esc(c.bin):''}</p>`:''}
+ ${c.terms?`<p class="muted"><b>Terms:</b> ${esc(c.terms)}</p>`:''}`)};
 })();
 </script>
 
