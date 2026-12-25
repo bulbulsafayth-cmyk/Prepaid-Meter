@@ -2109,7 +2109,8 @@ function handleSeqKey(e){
  if(view!=="gateway"||$("modal").innerHTML)return false;
  if(e.ctrlKey||e.metaKey||e.altKey)return false;
  const t=e.target;
- if(t&&(t.closest&&t.closest("input,textarea,select,[contenteditable]")))return false;
+ if(t&&t.id==="findBox"&&!t.value){t.blur()}
+ else if(t&&(t.closest&&t.closest("input,textarea,select,[contenteditable]")))return false;
  if(!/^[a-zA-Z]$/.test(e.key))return false;
  const k=e.key.toUpperCase(),next=keySeq+k;
  if(SEQ_ACTIONS[next]){e.preventDefault();setSeq("");SEQ_ACTIONS[next]();return true}
@@ -2120,7 +2121,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.1";
+const APP_VERSION="2.7.2";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3806,7 +3807,7 @@ viewPL=function(){_pl();const mv=periodMovement(period.from,period.to);
  <p class="muted">Stock change is not added here — closing stock value is in Stock Summary (S), to avoid double counting against the matched Trial Balance.</p></div>`)};
 document.addEventListener('keydown',e=>{
  const tag=(e.target.tagName||'').toLowerCase();
- if(view==='gateway'&&!e.ctrlKey&&!e.altKey&&tag!=='input'&&tag!=='textarea'&&tag!=='select'){
+ if(view==='gateway'&&!keySeq&&!$('modal').innerHTML&&!e.ctrlKey&&!e.altKey&&tag!=='input'&&tag!=='textarea'&&tag!=='select'){
   const map={c:()=>createMenu(),h:()=>openLedgerSearch(),k:()=>companyModal(),n:()=>go('bankrec'),
    b:()=>go('bs'),p:()=>go('pl'),r:()=>go('ratio'),o:()=>go('dashboard'),q:()=>quitDialog()};
   const fn=map[e.key.toLowerCase()];if(fn&&e.key.length===1){e.preventDefault();fn();return}}
