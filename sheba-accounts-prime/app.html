@@ -2338,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.17";
+const APP_VERSION="2.8.18";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -4825,5 +4825,55 @@ vfFieldKey=function(e,el){
   const a=document.activeElement;
   if(a&&a.classList&&a.classList.contains("vf-pick")&&!a.value.trim())
    closePanel()}};
+})();
+</script>
+
+<script>
+/* ===== v2.8.18 Cancelled draft fully cleared (Afia 2026-12-25) =====
+   Start entry, decide not now, Skip/Cancel/Esc, later enter again:
+   the new voucher must open clean fresh, no half-retained lines. */
+(function(){
+function clearPick(){vfPickState=null;const p=$("selPanel");
+ if(p){p.classList.remove("open");p.innerHTML=""}}
+window.vfCancelDraft=function(){
+ if(!vf)return;
+ if(vf.id){vfCancelVoucher();return}
+ vf=null;clearPick();closeModal();go("gateway")};
+const _bar=vfBottomBar;
+vfBottomBar=function(){let h=_bar();
+ if(vf&&!vf.id)h=h.replace(
+  '<div class="cell grey"><b>X</b>: Cancel Vch</div>',
+  '<div class="cell" onclick="vfCancelDraft()"><b>X</b>: Cancel</div>');
+ return h};
+const _quit=vfQuit;
+vfQuit=function(){const before=vf;_quit();
+ if(before&&vf===before&&view==="voucher")return;
+ vf=null;clearPick();closeModal()};
+const _form=voucherForm;
+voucherForm=function(type,id){_form(type,id);if(!vf||id)return;
+ clearPick();closeModal();
+ vf.date=dhakaToday();vf.party="";vf.narration="";vf.referenceNo="";
+ vf.nameOnReceipt="";vf.agstRef="";vf.newRef="";vf.refDays="";
+ vf.supplierInvNo="";vf.supplierInvDate="";vf.originalInvNo="";vf.originalInvDate="";
+ vf.dispatch={};vf.bills=[];vf.optional=false;vf.postDated="";vf.reversal="";
+ vf.dirty=false;vf.cancelled=false;vf._billDone=true;vf._bankDone=true;
+ vf.items=[{item:"",qty:"",rate:"",disc:""}];
+ vf.addLines=[{ledger:"",amount:"",percent:""}];
+ vf.parts=[{ledger:"",amount:""}];
+ vf.lines=[{ledger:"",dr:"",cr:"",dc:"By"},{ledger:"",dr:"",cr:"",dc:"To"}];
+ if(["Sales","Purchase","Credit Note","Debit Note"].includes(vf.type)){
+  vf.mode="item";vf.accountLedger=vfDefaultLedger(vf.type)}
+ else if(["Receipt","Payment","Contra"].includes(vf.type)){
+  vf.mode="single";vf.accountLedger=vfCashBank();
+  vf.toAcc=vf.type==="Contra"?vfCashBank():"";vf.fromAcc=""}
+ else vf.mode="voucher";
+ if(!vf.number)vf.number=nextNo(vf.type);
+ renderVoucherForm();
+ setTimeout(()=>{const sel=vf.type==="Receipt"?'[data-target="part-0"]'
+   :vf.type==="Contra"?'[data-target="toAcc"]'
+   :vf.type==="Payment"?'[data-target="accountLedger"]'
+   :".vch-body .vf-field";
+  const el=document.querySelector(sel);
+  if(el){el.focus();el.select&&el.select()}},60)};
 })();
 </script>
