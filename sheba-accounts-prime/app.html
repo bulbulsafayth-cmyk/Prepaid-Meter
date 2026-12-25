@@ -2086,7 +2086,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.6.0";
+const APP_VERSION="2.6.1";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3455,7 +3455,7 @@ renderVoucherForm=function(){if(!vf)return;
    <span>${pick("accountLedger",vf.accountLedger)}</span></div>`;
   const disc=cfg.discCol!==false;
   body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Quantity</th>
-   <th class="r">Rate</th><th>per</th>${disc?'<th class="r">Disc. %</th>':""}<th class="r">Amount</th></tr></thead><tbody>
+   <th class="r">Rate</th><th>per</th>${disc?'<th class="r">Disc.</th>':""}<th class="r">Amount</th></tr></thead><tbody>
   ${vf.items.map((i,ix)=>{const a=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);
    return `<tr><td>${pick("item-"+ix,i.item,"item")}${i.item?`<div class="onh">${fmt(stockOnHand(i.item))} ${esc((S.stock[i.item]||{}).unit||"")}</div>`:""}</td>
    <td class="r">${amt("qty-"+ix,i.qty)}</td><td class="r">${amt("rate-"+ix,i.rate)}</td>
