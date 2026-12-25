@@ -413,6 +413,7 @@ function companyMenu(){openModal(`<h2>Company (K)</h2>
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}
  <p class="muted">Open company: <b>${esc(company)}</b> • Each company has completely separate data.</p>`)}
 function dataMenu(){openModal(`<h2>Data (Y)</h2>
+ <p class="warn"><b>Storage note:</b> Full archive is about 350 MB and Drive backup is about 400 MB. Please keep an eye on your Google Drive space.</p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Backup Company Data</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();scheduledBackupModal()">Scheduled Backup</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();driveBackupModal()">Google Drive Backup</button></p>
@@ -1440,8 +1441,8 @@ function viewOutstanding(){const bills=outstandingBills();
 /* ---------- Tally XML import (chunked, UTF-8 / UTF-16) ---------- */
 
 /* Day-End Sync pull side: Sheba Sales apex_sync_vouchers (status accepted -> posted) */
-const SYNC_URL='https://nvnogsganemysvbqmcpo.supabase.co';
-const SYNC_KEY='sb_publishable_tyWf1VnXMzNVBs22Qgs3wg_SBy6HegJ';
+const SYNC_URL='https://pdemcgpewxzwebukrato.supabase.co'; /* Tally Supabase project (separate) */
+const SYNC_KEY='sb_publishable_6NkCjDFLUzy00g1HC1O3Xg_GHQ6Xrco';
 let syncRows=[],syncToken='';
 function syncKind(v){return String(v.type||'').trim()}
 /* Daily Cash Status preset name -> existing Tally ledger (no duplicate ledger) */
@@ -2168,6 +2169,7 @@ async function driveSetPassword(){
  driveBackupModal()}
 function driveBackupModal(){const cfg=driveCfg();const hasBridge=!!(window.shebaDrive&&window.shebaDrive.chooseFolder);
  openModal(`<h2>Google Drive Backup</h2>
+ <p class="warn"><b>Storage note:</b> Full archive is about 350 MB and Drive backup is about 400 MB. Please keep an eye on your Google Drive space.</p>
  <p class="muted">Your hisab stays on this PC. Only a password-encrypted backup copy goes to your Google Drive folder, and Google Drive uploads it to your Drive. Supabase sync stays as before.</p>
  <div class="warn"><b>Setup (one time):</b> 1) Install <b>Google Drive for Desktop</b> on this PC and login with your own email. 2) In Drive, make a folder named <b>Sheba Apex Backup</b>. 3) Choose that folder below. 4) Set a Backup Password. Never share your email password with anyone.</div>
  ${hasBridge?"":`<p class="warn">This copy cannot choose a Drive folder yet. Install the latest Windows zip once, then choose the folder here. Backup Now will download the encrypted file instead.</p>`}
@@ -2505,7 +2507,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.32";
+const APP_VERSION="2.8.33";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
