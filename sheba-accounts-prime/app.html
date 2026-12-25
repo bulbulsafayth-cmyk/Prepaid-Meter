@@ -1483,12 +1483,18 @@ function syncPlan(x){const v=x.voucher||{},k=syncKind(v),amt=+v.amount||0;
  const dr=(l,a,parent)=>{if(parent){parents[l]=parent;parents[syncLedgerName(l)]=parent}return{ledger:l,amount:-a,bills:[]}};
  const cr=(l,a,parent)=>{if(parent){parents[l]=parent;parents[syncLedgerName(l)]=parent}return{ledger:l,amount:a,bills:[]}};
  if(k==='Sales'){const sales='Sales '+(v.brand||'').trim();
+  /* Afia rule: Sales cheque counted as Cash in Tally. New payload (02-Dec-FJ):
+     cash already = cash_only + cheque, so use cash as-is (never add cheque again).
+     Old payload without cash_only: cash is cash-only, add cheque into Cash. */
+  const cheque=+v.cheque||0;
+  const cashDr=(v.cash_only!==undefined&&v.cash_only!==null)?(+v.cash||0):(+v.cash||0)+cheque;
+  const lineCount=Array.isArray(v.lines)?v.lines.length:(+v.entries||0);
   return plan('Sales','Sales',retail,+v.gross||amt,[
-   dr('Cash',+v.cash||0,'Cash-in-hand'),
-   dr(retail,(+v.due||0)+(+v.cheque||0),'Sundry Debtors'),
+   dr('Cash',cashDr,'Cash-in-hand'),
+   dr(retail,+v.due||0,'Sundry Debtors'),
    dr('Discount Allowed',+v.tpp||0,'Indirect Expenses'),
    cr(sales.trim(),+v.gross||0,'Sales Accounts')],
-   (v.narration||'Day-end sales')+' ('+(v.entries||0)+' entries, cheque ৳ '+fmt(v.cheque||0)+', due ৳ '+fmt(v.due||0)+')')}
+   (v.narration||'Day-end sales')+' ('+lineCount+' entries, cash ৳ '+fmt(cashDr)+(cheque>0?' incl. cheque ৳ '+fmt(cheque)+' counted as cash':'')+', due ৳ '+fmt(v.due||0)+')')}
  if(k==='Bank Deposit'){const bank=v.bank||v.debit_ledger||v.ledger;
   return plan(k,'Contra',bank,amt,[dr(bank,amt,'Bank Accounts'),cr('Cash',amt,'Cash-in-hand')],v.narration)}
  if(k==='Bank Withdrawal'){const bank=v.bank||v.credit_ledger||v.ledger;
@@ -2445,7 +2451,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.29";
+const APP_VERSION="2.8.30";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
