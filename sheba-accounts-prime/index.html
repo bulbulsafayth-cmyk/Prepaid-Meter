@@ -2445,7 +2445,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.28";
+const APP_VERSION="2.8.29";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -5631,5 +5631,69 @@ saveVoucher=function(){
  const v=id?findVoucher(id):S.vouchers.find(v=>!before.has(v.id));
  if(v&&v.type==="Contra"){
   v.contraDir=legacy?"account-debit":"account-credit";save()}};
+})();
+</script>
+
+<script>
+/* ===== v2.8.29 Journal layout compact (Afia screenshot) =====
+   Dr/Cr label ledger box-er thik pashe, ledger box left compact,
+   Dr line-e shudhu Debit box, Cr line-e shudhu Credit box (faka
+   opposite box nai), blank line-e amount box nai, Debit/Credit
+   column dan dike, total column-er niche. New Ref faka thakle
+   lukano, thakle chhoto kore lines-er pore. */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.vch-tbl.journal-tbl td.dc{width:36px;padding:6px 2px 1px 8px;font-weight:700;white-space:nowrap}
+.vch-tbl.journal-tbl .vf-pick{width:340px!important;max-width:340px!important}
+.vch-tbl.journal-tbl .curbal{padding-left:2px}
+.vch-total.journal-total{width:406px;gap:16px}
+.vch-total.journal-total span{width:195px;text-align:right}
+.journal-newref{margin-top:8px!important;align-items:center}
+.journal-newref .vch-lbl{width:auto}
+.journal-newref input{width:180px!important}
+`;document.head.appendChild(st);
+function isJr29(){return vf&&vf.type==="Journal"}
+const _render29=renderVoucherForm;
+renderVoucherForm=function(){_render29();if(!isJr29())return;
+ const tbl=document.querySelector(".vch-body .vch-tbl");
+ if(tbl){tbl.classList.add("journal-tbl");
+  if(!tbl.querySelector("colgroup")){
+   const cg=document.createElement("colgroup");
+   cg.innerHTML='<col style="width:40px"><col><col style="width:211px"><col style="width:211px">';
+   tbl.insertBefore(cg,tbl.firstChild)}
+  tbl.querySelectorAll("tbody tr").forEach((tr,ix)=>{
+   const l=(vf.lines||[])[ix];if(!l)return;
+   const dr=tr.querySelector('[data-amt="dr-'+ix+'"]');
+   const cr=tr.querySelector('[data-amt="cr-'+ix+'"]');
+   if(!l.ledger){if(dr)dr.remove();if(cr)cr.remove();return}
+   const isDr=(l.dc||((+l.dr||0)>0?"By":"To"))==="By";
+   if(isDr&&cr)cr.remove();
+   if(!isDr&&dr)dr.remove()})}
+ const nr=document.querySelector("[data-new-ref]");
+ if(nr){const row=nr.closest(".vch-row");
+  if(row){row.classList.add("journal-newref");
+   row.style.display=(vf.newRef&&String(vf.newRef).trim())?"":"none"}}
+ const tot=document.querySelector(".vch-total");
+ if(tot)tot.classList.add("journal-total");
+ if(window.vfUpdateProjBal)vfUpdateProjBal()};
+/* Ledger Enter: pending side onujayi dc set, jate relevant box-i thake */
+const _key29=vfFieldKey;
+vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&isJr29()&&el.dataset&&/^line-\d+$/.test(el.dataset.target||"")&&el.value.trim()){
+  const ix=+el.dataset.target.slice(5);
+  const drTot=vf.lines.reduce((s,l,i)=>s+(i===ix?0:(+l.dr||0)),0);
+  const crTot=vf.lines.reduce((s,l,i)=>s+(i===ix?0:(+l.cr||0)),0);
+  const l=vf.lines[ix];
+  if(l&&!(+l.dr||0)&&!(+l.cr||0))l.dc=drTot>crTot?"To":"By"}
+ _key29(e,el)};
+/* Dr/Cr toggle: amount notun side-e jabe, purono side faka */
+const _toggle29=window.vfToggleDC;
+if(_toggle29)window.vfToggleDC=function(ix){
+ if(isJr29()&&vf.lines[ix]){const l=vf.lines[ix];
+  const amt=(+l.dr||0)||(+l.cr||0);
+  _toggle29(ix);
+  if(l.dc==="By"){l.dr=amt||"";l.cr=""}else{l.cr=amt||"";l.dr=""}
+  renderVoucherForm();return}
+ _toggle29(ix)};
 })();
 </script>
