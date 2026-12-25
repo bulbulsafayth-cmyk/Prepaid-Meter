@@ -300,6 +300,7 @@ body{font-size:13.5px;background:#fff}
 </nav></div></header>
 <div class="gwstrip"><span id="gwStripTitle">Gateway of Sheba Apex</span><span class="upd" id="updateBtn" onclick="checkForUpdate()" style="display:none">&#8635; Refresh / Update</span><span class="x" title="Quit" onclick="view==='voucher'?vfQuit():go('gateway')">&#10005;</span></div>
 <input type="file" id="restoreFile" accept=".json" hidden onchange="restoreJSON(this)">
+<input type="file" id="driveRestoreFile" accept=".apexbackup" hidden onchange="driveRestorePick(this)">
 <input type="file" id="jsonImpFile" accept=".json" hidden onchange="importJSONExchange(this)">
 <input type="file" id="csvImpFile" accept=".csv" hidden onchange="importLedgersCSV(this)">
 <div id="seqHint" class="noprint"></div>
@@ -324,7 +325,7 @@ async function idbSet(k,v){const db=await dbp;return new Promise(res=>{const q=d
 let saveT=null,_dataVer=0;function save(){_dataVer++;clearTimeout(saveT);saveT=setTimeout(()=>idbSet(company,S),250)}
 async function saveNow(){_dataVer++;clearTimeout(saveT);const ok=await idbSet(company,S);if(!ok)alert("Data save failed — do not close the software. Take a Backup from Y: Data.");return ok}
 async function loadCompany(){S=await idbGet(company)||blankState();for(const g in BUILTIN_GROUPS)if(!(g in S.groups))S.groups[g]=BUILTIN_GROUPS[g];
- ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600)}
+ ensureSettings();$("compSub").textContent=company+"  •  "+period.from+" to "+period.to;go("gateway");setTimeout(checkScheduledBackup,600);setTimeout(checkDriveBackup,1500)}
 function audit(action,detail){S.audit.unshift({at:new Date().toISOString(),action,detail});S.audit=S.audit.slice(0,2000)}
 function go(v,arg){view=v;({gateway:viewGateway,dashboard:viewDashboard,import:viewImport,daysync:viewDaySync,daybook:viewDayBook,chart:viewChart,trial:viewTrial,pl:viewPL,bs:viewBS,stock:viewStock,outstanding:viewOutstanding,bankrec:viewBankRec,banking:viewBankRec,audit:viewAudit,editlog:viewAudit,utilities:viewUtilities,module:viewModule,report:viewReportHub,stockanalysis:()=>viewStockAnalysis(),stockalter:viewStockAlter,groupalter:viewGroupAlter,ratio:viewRatio}[v]||viewGateway)(arg);window.scrollTo(0,0)}
 function head(t,sub){return `<div class="muted">Gateway of Sheba Apex</div><h1>${esc(t)}</h1>${sub?`<p class="muted" style="margin-top:-10px">${sub}</p>`:""}`}
@@ -417,6 +418,7 @@ function companyMenu(){openModal(`<h2>Company (K)</h2>
 function dataMenu(){openModal(`<h2>Data (Y)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Backup Company Data</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();scheduledBackupModal()">Scheduled Backup</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();driveBackupModal()">Google Drive Backup</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();splitYearModal()">Split Data by Year (Export Year)</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewReportHub('verify')">Verify Data</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewModule('users')">Users &amp; Permissions</button></p>
@@ -1528,6 +1530,8 @@ function viewUtilities(){$("main").innerHTML=head("Utilities","Banking, delete v
  <button class="btn2" onclick="document.getElementById('restoreFile').click()">Restore from Backup</button></div>
  <div class="card"><h2>Export Tally XML</h2><p class="muted">Vouchers of current period, importable back into Tally.</p>
  <button class="btn2" onclick="exportXML()">Export Period Vouchers</button></div>
+ <div class="card"><h2>Google Drive Backup</h2><p class="muted">Password-encrypted backup to your Google Drive folder, daily 10:00 PM. Hisab stays on this PC.</p>
+ <button class="btn" onclick="driveBackupModal()">Drive Backup Settings</button></div>
  <div class="card"><h2>Scheduled Backup</h2><p class="muted" id="schedInfo"></p>
  <button class="btn2" onclick="scheduledBackupModal()">Set Schedule</button></div>
  <div class="card"><h2>JSON Exchange</h2><p class="muted">Export / import masters and vouchers as JSON.</p>
@@ -1858,6 +1862,149 @@ function checkScheduledBackup(){ensureSettings();const b=S.settings.backup;if(b.
   openModal(`<h2>Scheduled Backup Due</h2><p>Your ${b.schedule} backup is due. Last backup: ${b.last?b.last.replace("T"," ").slice(0,16):"never"}.</p>
   <p class="row mt"><button class="btn" onclick="closeModal();backupJSON()">Download Backup Now</button>
   <button class="btn2" onclick="closeModal()">Later</button></p>`)}
+/* ===== Google Drive Backup (encrypted file into Drive folder; Drive app syncs to cloud) ===== */
+function driveCfg(){try{return JSON.parse(localStorage.getItem("sap-drive-backup")||"{}")}catch(e){return{}}}
+function driveSaveCfg(p){const c={...driveCfg(),...p};localStorage.setItem("sap-drive-backup",JSON.stringify(c));return c}
+function b64(buf){const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function unb64(s){const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function driveDeriveKey(password,saltB64){const enc=new TextEncoder();
+ const base=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(saltB64),iterations:150000,hash:"SHA-256"},base,256);
+ return new Uint8Array(bits)}
+async function driveKeyObj(raw){return crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"])}
+async function sha256Hex(text){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+ return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function driveEncryptBackup(companyName,state,rawKey,saltB64){
+ const plain=JSON.stringify({app:"Sheba Apex",company:companyName,exportedAt:new Date().toISOString(),state});
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await driveKeyObj(rawKey),new TextEncoder().encode(plain));
+ return JSON.stringify({app:"Sheba Apex",format:"apex-encrypted-backup",version:1,company:companyName,
+  date:today(),exportedAt:new Date().toISOString(),voucherCount:(state.vouchers||[]).length,
+  ledgerCount:Object.keys(state.ledgers||{}).length,salt:saltB64,iv:b64(iv),
+  checksum:await sha256Hex(plain),data:b64(ct)})}
+async function driveDecryptBackup(text,password){
+ let head;try{head=JSON.parse(text)}catch(e){throw new Error("This is not a Sheba Apex backup file.")}
+ if(head.format!=="apex-encrypted-backup"||!head.data)throw new Error("This is not a Sheba Apex encrypted backup file.");
+ const raw=await driveDeriveKey(password,head.salt);
+ let plain;
+ try{const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(head.iv)},await driveKeyObj(raw),unb64(head.data));
+  plain=new TextDecoder().decode(pt)}catch(e){throw new Error("Wrong backup password. Backup could not be opened.")}
+ if(head.checksum&&(await sha256Hex(plain))!==head.checksum)throw new Error("Backup file is damaged (checksum mismatch).");
+ const data=JSON.parse(plain);if(!data.state||!data.state.ledgers)throw new Error("Backup file has no company data.");
+ return{head,data}}
+function driveFileName(companyName,date){return "Apex-Backup-"+companyName.replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+(date||today())+".apexbackup"}
+function drivePruneList(names,todayStr){const cutoff=new Date(todayStr+"T00:00:00");cutoff.setDate(cutoff.getDate()-30);
+ return names.filter(n=>{const m=/^Apex-Backup-.+-(\d{4}-\d{2}-\d{2})\.apexbackup$/.exec(n);
+  return m&&new Date(m[1]+"T00:00:00")<cutoff})}
+function dhakaNow(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+ const g=t=>p.find(x=>x.type===t).value;return{date:g("year")+"-"+g("month")+"-"+g("day"),mins:(+g("hour")%24)*60+(+g("minute"))}}
+function driveBackupDue(cfg,now){if(!cfg.enabled||!cfg.folder||!cfg.keyB64)return false;
+ if(cfg.lastAutoDate===now.date)return false;
+ if(now.mins>=22*60)return true;
+ if(!cfg.lastAutoDate)return false;
+ const y=new Date(now.date+"T00:00:00");y.setDate(y.getDate()-1);
+ return cfg.lastAutoDate<y.toISOString().slice(0,10)}
+async function driveRunBackup(manual){
+ const cfg=driveCfg();
+ if(!cfg.keyB64||!cfg.salt){if(manual)alert("First set a Backup Password in Google Drive Backup settings.");return false}
+ try{
+  await saveNow();
+  const raw=unb64(cfg.keyB64),names=sapCompanies().map(c=>c.name);
+  if(!names.includes(company))names.push(company);
+  const written=[];
+  for(const name of names){
+   const state=name===company?S:await idbGet(name);
+   if(!state||!state.ledgers)continue;
+   const content=await driveEncryptBackup(name,state,raw,cfg.salt);
+   const fname=driveFileName(name);
+   if(window.shebaDrive&&cfg.folder){const r=await window.shebaDrive.writeFile(cfg.folder,fname,content);
+    if(!r||!r.ok)throw new Error((r&&r.error)||"Could not write backup file.")}
+   else download(fname,content,"application/json");
+   written.push(fname);
+  }
+  if(!written.length)throw new Error("No company data found to back up.");
+  let pruned=0;
+  if(window.shebaDrive&&cfg.folder){
+   const list=await window.shebaDrive.list(cfg.folder);
+   if(list&&list.ok)for(const n of drivePruneList(list.files,today())){
+    const r=await window.shebaDrive.remove(cfg.folder,n);if(r&&r.ok)pruned++}
+  }
+  driveSaveCfg({last:new Date().toISOString(),lastAutoDate:dhakaNow().date,lastStatus:"Successful",lastError:""});
+  audit("Google Drive Backup",written.join(", ")+(pruned?" • old backups removed: "+pruned:""));save();
+  toast("Backup Successful — "+written.length+" file(s) saved"+(cfg.folder?" to Drive folder. Google Drive will upload it.":"."));
+  return true;
+ }catch(e){
+  driveSaveCfg({lastStatus:"Failed",lastError:String(e&&e.message||e)});
+  if(manual)alert("Backup Failed: "+(e&&e.message||e));
+  return false;
+ }}
+let _driveTimer=null;
+function checkDriveBackup(){const cfg=driveCfg();
+ if(driveBackupDue(cfg,dhakaNow()))driveRunBackup(false);
+ if(!_driveTimer)_driveTimer=setInterval(()=>{if(driveBackupDue(driveCfg(),dhakaNow()))driveRunBackup(false)},60000)}
+async function driveChooseFolder(){
+ if(!(window.shebaDrive&&window.shebaDrive.chooseFolder)){
+  alert("Install the latest Windows zip once to choose a Drive folder. For now, Backup Now will download the encrypted file — keep it in your Drive folder.");return}
+ const r=await window.shebaDrive.chooseFolder();
+ if(r&&r.ok&&r.folder){driveSaveCfg({folder:r.folder});driveBackupModal();toast("Drive folder saved.")}
+ else if(r&&r.error)alert(r.error)}
+async function driveSetPassword(){
+ const p1=$("drvPw1").value,p2=$("drvPw2").value;
+ if(p1.length<6)return alert("Backup password must be at least 6 characters.");
+ if(p1!==p2)return alert("Passwords do not match. Type the same password in both boxes.");
+ const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+ const raw=await driveDeriveKey(p1,salt);
+ driveSaveCfg({salt,keyB64:b64(raw)});
+ toast("Backup password set. Keep it safe — forgotten password means backup cannot be restored.");
+ driveBackupModal()}
+function driveBackupModal(){const cfg=driveCfg();const hasBridge=!!(window.shebaDrive&&window.shebaDrive.chooseFolder);
+ openModal(`<h2>Google Drive Backup</h2>
+ <p class="muted">Your hisab stays on this PC. Only a password-encrypted backup copy goes to your Google Drive folder, and Google Drive uploads it to your Drive. Supabase sync stays as before.</p>
+ <div class="warn"><b>Setup (one time):</b> 1) Install <b>Google Drive for Desktop</b> on this PC and login with your own email. 2) In Drive, make a folder named <b>Sheba Apex Backup</b>. 3) Choose that folder below. 4) Set a Backup Password. Never share your email password with anyone.</div>
+ ${hasBridge?"":`<p class="warn">This copy cannot choose a Drive folder yet. Install the latest Windows zip once, then choose the folder here. Backup Now will download the encrypted file instead.</p>`}
+ <p><b>Drive folder:</b> ${cfg.folder?esc(cfg.folder):"Not chosen yet"}
+ <button class="btn2" onclick="driveChooseFolder()">Choose Drive Folder</button></p>
+ <p><b>Backup password:</b> ${cfg.keyB64?"Set ✓":"Not set yet"}</p>
+ <label>New backup password<input id="drvPw1" type="password" class="inp" autocomplete="new-password"></label>
+ <label>Again same password<input id="drvPw2" type="password" class="inp" autocomplete="new-password"></label>
+ <p class="row mt"><button class="btn2" onclick="driveSetPassword()">Set Backup Password</button></p>
+ <p class="muted">If you forget this password, the backup cannot be restored. Write it in a safe place.</p>
+ <label style="display:flex;gap:8px;align-items:center"><input id="drvAuto" type="checkbox" ${cfg.enabled?"checked":""} onchange="driveSaveCfg({enabled:this.checked});toast(this.checked?'Auto backup ON — daily 10:00 PM':'Auto backup OFF')"> Auto backup daily at 10:00 PM (when software is open; missed backup runs next time you open)</label>
+ <p class="muted mt">Last backup: ${cfg.last?esc(cfg.last.replace("T"," ").slice(0,16)):"never"} • Status: <b>${esc(cfg.lastStatus||"—")}</b>${cfg.lastError?" • "+esc(cfg.lastError):""}<br>
+ Separate file for each company (Sheba Distribution / Lohagara Office). Backups older than 30 days are removed from the Drive folder.</p>
+ <p class="row mt"><button class="btn" onclick="driveRunBackup(true).then(ok=>{if(ok)driveBackupModal()})">Backup Now</button>
+ <button class="btn2" onclick="document.getElementById('driveRestoreFile').click()">Restore from Drive Backup</button>
+ <button class="btn2" onclick="closeModal()">Close</button></p>`)}
+let _driveRestore=null;
+async function driveRestorePick(input){const f=input.files[0];input.value="";if(!f)return;
+ const text=await f.text();let head;
+ try{head=JSON.parse(text)}catch(e){return alert("This is not a Sheba Apex backup file.")}
+ if(head.format!=="apex-encrypted-backup")return alert("This is not a Sheba Apex encrypted backup file.");
+ _driveRestore={name:f.name,text,head};
+ openModal(`<h2>Restore Drive Backup</h2>
+ <p>Company: <b>${esc(head.company||"")}</b><br>Backup date: ${esc(head.date||"")}<br>
+ Vouchers: ${(head.voucherCount||0).toLocaleString()} • Ledgers: ${(head.ledgerCount||0).toLocaleString()}</p>
+ <label>Backup password<input id="drvRestorePw" type="password" class="inp" autocomplete="current-password"></label>
+ <p class="row mt"><button class="btn" onclick="driveRestoreConfirm()">Open Backup</button>
+ <button class="btn2" onclick="closeModal()">Cancel</button></p>`)}
+async function driveRestoreConfirm(){if(!_driveRestore)return;
+ try{
+  const{head,data}=await driveDecryptBackup(_driveRestore.text,$("drvRestorePw").value);
+  const target=head.company||data.company||company;
+  openModal(`<h2>Restore Preview</h2>
+  <p>Company: <b>${esc(target)}</b><br>Backup date: ${esc(head.date||"")}<br>
+  Vouchers: ${(data.state.vouchers||[]).length.toLocaleString()} • Ledgers: ${Object.keys(data.state.ledgers||{}).length.toLocaleString()}</p>
+  <p class="warn">Restore will replace current <b>${esc(target)}</b> data on this PC with this backup. Other companies will not change.</p>
+  <p class="row mt"><button class="btn" onclick="driveRestoreApply()">Yes, Restore</button>
+  <button class="btn2" onclick="closeModal()">Cancel</button></p>`);
+  _driveRestore.data=data;_driveRestore.target=target;
+ }catch(e){alert(e.message)}}
+async function driveRestoreApply(){if(!_driveRestore||!_driveRestore.data)return;
+ const target=_driveRestore.target,state=Object.assign(blankState(),_driveRestore.data.state);
+ const ok=await idbSet(target,state);if(!ok)return alert("Restore failed — data could not be saved.");
+ _driveRestore=null;closeModal();
+ if(target!==company){await switchCompany(target)}else{S=state;ensureSettings();audit("Restore Drive Backup",target);save();go("gateway")}
+ alert("Restore complete — "+target+" data restored from Drive backup.")}
 function splitYearModal(){const years=[...new Set(S.vouchers.map(v=>v.date.slice(0,4)))].sort();
  openModal(`<h2>Split Data by Year</h2><p class="muted">Download one year's vouchers as JSON. Current data is not deleted.</p>
  ${years.map(y=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="exportYearJSON('${y}')">${y} — ${S.vouchers.filter(v=>v.date.startsWith(y)).length.toLocaleString()} vouchers</button></p>`).join("")||'<p class="muted">No vouchers yet.</p>'}`)}
@@ -2142,7 +2289,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.4";
+const APP_VERSION="2.8.5";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
