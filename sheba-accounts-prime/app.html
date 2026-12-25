@@ -2338,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.22";
+const APP_VERSION="2.8.23";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -5139,5 +5139,71 @@ const _accept21=vfAccept;
 vfAccept=function(){if(!contraValid())return;_accept21()};
 const _save21=saveVoucher;
 saveVoucher=function(){if(!contraValid())return;_save21()};
+})();
+</script>
+<script>
+/* ===== v2.8.23 Receipt cancel-reopen bulletproof + Amount far right (Afia) =====
+   Afia: Receipt cancel kore abar dhukle kaj kore na. Every cancel path
+   (X bottom, Esc, Q Quit, top-right X, Alt+X, Accept-No then cancel,
+   F6->F4->F6, list-open Esc, confirm-No then F6) was reproduced in a
+   real Chromium (Electron) render and worked there, so the remaining
+   real-PC difference is the native confirm() dialog on Esc/Q/Quit:
+   on Windows Electron the window can lose keyboard focus after that
+   dialog, leaving the reopened voucher with no cursor anywhere.
+   Fix: cancelling a NEW draft never shows a native confirm - Esc/Q/X
+   goes straight out, draft cleared. Existing voucher edit keeps the
+   confirm. Plus focus watchdog + click/key rescue so typing always
+   lands in the first entry field.
+   Amount box: far right corner under Amount header, slightly bigger
+   (195px), Receipt/Payment/Contra/Journal consistent. */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.vch-tbl.compact-parts{width:100%!important}
+.vch-tbl.compact-lines{width:100%!important}
+.vch-tbl.compact-parts th:last-child,.vch-tbl.compact-parts td:last-child{width:230px!important;text-align:right!important}
+.vch-tbl.compact-lines th:nth-last-child(1),.vch-tbl.compact-lines td:nth-last-child(1),
+.vch-tbl.compact-lines th:nth-last-child(2),.vch-tbl.compact-lines td:nth-last-child(2){width:220px!important;text-align:right!important}
+.vch-tbl [data-amt^="partamt-"],.vch-tbl [data-amt^="dr-"],.vch-tbl [data-amt^="cr-"]{width:195px!important;max-width:195px!important;text-align:right!important}
+`;document.head.appendChild(st);
+function firstSel(){
+ if(!vf)return null;
+ if(vf.type==="Receipt")return '[data-target="part-0"]';
+ if(vf.type==="Payment")return '[data-target="accountLedger"]';
+ if(vf.type==="Contra")return '[data-target="toAcc"]';
+ if(vf.type==="Journal")return '[data-target="line-0"]';
+ return ".vch-body .vf-field"}
+function focusFirst(){
+ const s=firstSel();if(!s)return false;
+ const el=document.querySelector(s);if(!el)return false;
+ el.focus();if(el.select)try{el.select()}catch(e){}
+ return document.activeElement===el}
+function focusLost(){
+ const a=document.activeElement;
+ return !(a&&a.closest&&a.closest(".vch-body"))}
+/* New draft: Esc/Q/top-X cancels straight out, NO native confirm. */
+const _quit23=vfQuit;
+vfQuit=function(){
+ if(vf&&!vf.id){vfCancelDraft();return}
+ _quit23()};
+/* Focus watchdog after opening any voucher: retry up to ~2s while
+   focus is outside the entry body (busy PC / dialog focus loss). */
+const _form23=voucherForm;
+voucherForm=function(type,id){_form23(type,id);if(!vf)return;
+ const mine=vf;
+ [0,60,180,450,900,1600].forEach(ms=>setTimeout(()=>{
+  if(vf!==mine||view!=="voucher")return;
+  if(document.getElementById("modal").innerHTML)return;
+  if(focusLost())focusFirst()},ms))};
+/* Window regains focus (after any dialog) -> cursor back in entry. */
+window.addEventListener("focus",()=>{
+ if(view==="voucher"&&vf&&!document.getElementById("modal").innerHTML
+    &&focusLost())setTimeout(focusFirst,30)});
+/* Click on empty voucher body area -> first entry field. */
+document.addEventListener("click",e=>{
+ if(view!=="voucher"||!vf)return;
+ if(document.getElementById("modal").innerHTML)return;
+ const t=e.target;
+ if(t.closest&&t.closest("input,textarea,select,button,.bottombar,.vch-side,.selpanel,.gwstrip"))return;
+ if(t.closest&&t.closest(".vch-body"))focusFirst()},true);
 })();
 </script>
