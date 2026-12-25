@@ -1012,6 +1012,9 @@ function saveLedger(old){const name=$("lfName").value.trim();if(!name)return ale
    This Month / Last Month / All widen it. Drill-downs that carry an
    explicit period (monthly summary, Trial Balance month) keep theirs. */
 let ledgerRange={name:"",from:"",to:""};
+/* Afia 2026-12-25: D-L ledger - F7 Monthly (months left, Sales/Receipt
+   right), F6 Daily basis. Inside ledger screen only. */
+let ledgerViewMode="daily",ledgerMonthlyReturn=null,ledgerMonthSel=0;
 function runningMonthRange(){const t=dhakaToday();return{from:t.slice(0,8)+"01",to:t}}
 function monthRange(offset){const t=dhakaToday();let y=+t.slice(0,4),m=+t.slice(5,7)+(offset||0);
  while(m<1){m+=12;y--}while(m>12){m-=12;y++}
@@ -1038,9 +1041,11 @@ function _ub(dates,d){let lo=0,hi=dates.length;
  while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=d)lo=mid+1;else hi=mid}return lo}
 function ledgerStatement(name,from,to){
  if(from===undefined||from===null||from===""){
-  const def=runningMonthRange();ledgerRange={name,from:def.from,to:def.to}}
+  const def=runningMonthRange();ledgerRange={name,from:def.from,to:def.to};
+  ledgerViewMode="daily";ledgerMonthlyReturn=null}
  else ledgerRange={name,from,to:to||dhakaToday()};
  ledgerOpen=true;
+ if(ledgerViewMode==="monthly")return ledgerMonthlyView(name);
  const l=S.ledgers[name]||{opening:0,parent:""};
  const f=ledgerRange.from,t=ledgerRange.to;
  let totalDr=0,totalCr=0;
@@ -1065,7 +1070,8 @@ function ledgerStatement(name,from,to){
  <button class="btn2" onclick="ledgerShortcut('${js}','this')">This Month</button>
  <button class="btn2" onclick="ledgerShortcut('${js}','last')">Last Month</button>
  <button class="btn2" onclick="ledgerShortcut('${js}','all')">All</button>
- <button class="btn2" onclick="window.print()">Print</button></div>
+ <button class="btn2" onclick="window.print()">Print</button>
+</div>
  <div class="sumgrid">
  <div class="sumcard" style="background:#eff6ff"><div class="lbl">OPENING (${f})</div><div class="v">${balText(opening)}</div></div>
  <div class="sumcard" style="background:#f0fdf4"><div class="lbl">TOTAL DEBIT / CREDIT</div><div class="v" style="font-size:15.5px">Dr ${fmt(totalDr)}<br>Cr ${fmt(totalCr)}</div></div>
@@ -1091,6 +1097,107 @@ function ledgerShowRange(name){const f=$("ledFrom").value,t=$("ledTo").value;
 function ledgerShortcut(name,kind){
  if(kind==="all")return ledgerStatement(name,"2000-01-01",dhakaToday());
  const r=monthRange(kind==="last"?-1:0);ledgerStatement(name,r.from,r.to)}
+function ledgerSetView(mode){
+ if(!ledgerOpen||!ledgerRange.name)return;
+ ledgerViewMode=mode;ledgerMonthlyReturn=null;
+ ledgerStatement(ledgerRange.name,ledgerRange.from,ledgerRange.to)}
+function ledgerMonthlyView(name){
+ const l=S.ledgers[name]||{opening:0,parent:""};
+ const f=ledgerRange.from,t=ledgerRange.to;
+ const idx=ledgerEntryIndex(name);
+ const i0=_lb(idx.dates,f),i1=_ub(idx.dates,t);
+ const opening=(+l.opening||0)+(i0>0?idx.cum[i0-1]:0);
+ const entries=idx.list.slice(i0,i1);
+ const byMonth={};let hasSR=false,hasPP=false;
+ for(const{v,e}of entries){const m=v.date.slice(0,7);
+  byMonth[m]=byMonth[m]||{dr:0,cr:0};
+  if(e.amount<0)byMonth[m].dr+=-e.amount;else byMonth[m].cr+=e.amount;
+  if(v.type==="Sales"||v.type==="Receipt")hasSR=true;
+  if(v.type==="Purchase"||v.type==="Payment")hasPP=true}
+ const drLbl=(hasSR&&!hasPP)?"Sales (Dr)":"Debit";
+ const crLbl=(hasSR&&!hasPP)?"Receipt (Cr)":"Credit";
+ /* every month in period; for All (2000-...) start at first entry month */
+ let startM=f.slice(0,7);
+ if(entries.length&&startM<entries[0].v.date.slice(0,7))startM=entries[0].v.date.slice(0,7);
+ const months=[];let y=+startM.slice(0,4),mo=+startM.slice(5,7);
+ const ey=+t.slice(0,4),em=+t.slice(5,7);
+ while((y<ey||(y===ey&&mo<=em))&&months.length<600){
+  months.push(y+"-"+String(mo).padStart(2,"0"));mo++;if(mo>12){mo=1;y++}}
+ const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+ let run=opening,totalDr=0,totalCr=0;
+ const rows=months.map(m=>{const d=byMonth[m]||{dr:0,cr:0};
+  totalDr+=d.dr;totalCr+=d.cr;run+=d.cr-d.dr;
+  return`<tr class="click led-month-row" tabindex="0" data-m="${m}" onclick="ledgerMonthOpen('${m}')">
+  <td>${MN[+m.slice(5,7)-1]} ${m.slice(0,4)}</td>
+  <td class="r">${d.dr?fmt(d.dr):""}</td><td class="r">${d.cr?fmt(d.cr):""}</td>
+  <td class="r">${balText(run)}</td></tr>`});
+ const closing=run,js=esc(name).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+ $("main").innerHTML=head(name,esc(l.parent||"")+" • "+company)+`
+ <div class="card">
+ <div class="filterbar noprint">
+ <label>FROM DATE<input type="date" id="ledFrom" class="inp" value="${f}"></label>
+ <label>TO DATE<input type="date" id="ledTo" class="inp" value="${t}"></label>
+ <button class="btn" onclick="ledgerShowRange('${js}')">Show</button>
+ <button class="btn2" onclick="ledgerShortcut('${js}','this')">This Month</button>
+ <button class="btn2" onclick="ledgerShortcut('${js}','last')">Last Month</button>
+ <button class="btn2" onclick="ledgerShortcut('${js}','all')">All</button>
+ <button class="btn2" onclick="window.print()">Print</button>
+</div>
+ <div class="sumgrid">
+ <div class="sumcard" style="background:#eff6ff"><div class="lbl">OPENING (${f})</div><div class="v">${balText(opening)}</div></div>
+ <div class="sumcard" style="background:#f0fdf4"><div class="lbl">TOTAL ${drLbl.toUpperCase()} / ${crLbl.toUpperCase()}</div><div class="v" style="font-size:15.5px">Dr ${fmt(totalDr)}<br>Cr ${fmt(totalCr)}</div></div>
+ <div class="sumcard" style="background:#fff7ed"><div class="lbl">CLOSING (${t})</div><div class="v">${balText(closing)}</div></div>
+ </div>
+ <div class="tblwrap"><table><thead><tr><th>Month</th>
+ <th class="r">${drLbl}</th><th class="r">${crLbl}</th><th class="r">Closing</th></tr></thead>
+ <tbody>
+ <tr><td><b>Opening Balance</b></td><td class="r"></td><td class="r"></td>
+ <td class="r"><b>${balText(opening)}</b></td></tr>
+ ${rows.join("")||'<tr><td colspan="4" class="muted">No entries in this date range.</td></tr>'}
+ </tbody>
+ <tfoot><tr><th>Closing Balance (${t})</th><th class="r">${fmt(totalDr)}</th>
+ <th class="r">${fmt(totalCr)}</th><th class="r">${balText(closing)}</th></tr></tfoot></table></div>
+ <p class="muted mt noprint">Enter / click a month for daily entries</p>
+ <p class="row mt noprint"><button class="btn2" onclick="go('chart')">Back to Ledgers</button>
+ <button class="btn2" onclick="ledgerForm('${js}')">Alter Ledger</button></p></div>`;
+ ledgerMonthSel=Math.min(ledgerMonthSel,Math.max(0,months.length-1));
+ ledgerMonthHighlight()}
+function ledgerMonthHighlight(){
+ const rows=[...document.querySelectorAll(".led-month-row")];
+ rows.forEach((r,i)=>r.style.background=i===ledgerMonthSel?"#f2c14e":"");
+ if(rows[ledgerMonthSel])rows[ledgerMonthSel].focus({preventScroll:true})}
+function ledgerMonthOpen(m){
+ if(!ledgerOpen||!ledgerRange.name)return;
+ ledgerMonthlyReturn={name:ledgerRange.name,from:ledgerRange.from,to:ledgerRange.to};
+ ledgerViewMode="daily";
+ const last=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
+ ledgerStatement(ledgerRange.name,m+"-01",m+"-"+String(last).padStart(2,"0"))}
+/* F6 Daily / F7 Monthly inside ledger screen only (capture: before the
+   global F6 Receipt / F7 Journal handler). Outside ledger unchanged. */
+document.addEventListener("keydown",e=>{
+ if(!ledgerOpen||!ledgerRange.name)return;
+ const modal=document.getElementById("modal");
+ if(modal&&modal.innerHTML)return;
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==="F7"){e.preventDefault();e.stopPropagation();ledgerSetView("monthly")}
+ else if(e.key==="F6"){e.preventDefault();e.stopPropagation();ledgerSetView("daily")}
+ else if(e.key==="Escape"&&ledgerMonthlyReturn){
+  e.preventDefault();e.stopPropagation();
+  const r=ledgerMonthlyReturn;ledgerMonthlyReturn=null;ledgerViewMode="monthly";
+  ledgerStatement(r.name,r.from,r.to)}
+ else if(e.key==="Escape"&&ledgerViewMode==="monthly"){
+  e.preventDefault();e.stopPropagation();go("chart")}
+ else if(ledgerViewMode==="monthly"&&(e.key==="ArrowDown"||e.key==="ArrowUp")){
+  e.preventDefault();e.stopPropagation();
+  const n=document.querySelectorAll(".led-month-row").length;
+  ledgerMonthSel=Math.min(Math.max(ledgerMonthSel+(e.key==="ArrowDown"?1:-1),0),Math.max(0,n-1));
+  ledgerMonthHighlight()}
+ else if(ledgerViewMode==="monthly"&&e.key==="Enter"){
+  const t=e.target;
+  if(t&&t.closest&&t.closest("input,textarea,select,button"))return;
+  const row=document.querySelectorAll(".led-month-row")[ledgerMonthSel];
+  if(row){e.preventDefault();e.stopPropagation();ledgerMonthOpen(row.dataset.m)}}
+},true);
 /* ---------- reports ---------- */
 function reportTable(rows,totalLabel){let dr=0,cr=0;const body=rows.map(r=>{if(r.bal<0)dr+=-r.bal;else cr+=r.bal;
  return`<tr class="click" onclick="ledgerStatement('${esc(r.name).replace(/'/g,"\\'")}')"><td>${esc(r.name)} <span class="muted">${esc(r.group||"")}</span></td><td class="r">${balText(r.bal)}</td></tr>`}).join("");
@@ -2338,7 +2445,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.23";
+const APP_VERSION="2.8.24";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -5205,5 +5312,28 @@ document.addEventListener("click",e=>{
  const t=e.target;
  if(t.closest&&t.closest("input,textarea,select,button,.bottombar,.vch-side,.selpanel,.gwstrip"))return;
  if(t.closest&&t.closest(".vch-body"))focusFirst()},true);
+})();
+</script>
+
+<script>
+/* v2.8.24 D-L Ledger Monthly/Daily (Afia): no toggle buttons on the
+   ledger screen, F6/F7 shortcuts silent; Monthly/Daily sit in the right
+   sidebar column under F2: Date, like other sidebar items. */
+(function(){
+function ledgerSide(){
+ const a=document.querySelector(".side");if(!a)return;
+ const wrap=document.querySelector(".wrap");
+ a.style.display="";if(wrap)wrap.style.gridTemplateColumns="";
+ a.innerHTML=`<div class="fbtn" onclick="periodModal()"><span class="key">F2</span>: Date</div>
+ <div class="fbtn${ledgerViewMode==="monthly"?" on":""}" onclick="ledgerSetView('monthly')"><span class="key">F7</span>: Monthly</div>
+ <div class="fbtn${ledgerViewMode==="daily"?" on":""}" onclick="ledgerSetView('daily')"><span class="key">F6</span>: Daily</div>
+ <div class="fbtn" onclick="companyModal()"><span class="key">F3</span>: Company</div>`}
+const _renderSide24=renderSide;
+renderSide=function(){
+ if(ledgerOpen&&view!=="voucher"&&view!=="stock"){ledgerSide();return}
+ _renderSide24()};
+const _ledgerStatement24=ledgerStatement;
+ledgerStatement=function(name,from,to){
+ _ledgerStatement24(name,from,to);ledgerSide()};
 })();
 </script>
