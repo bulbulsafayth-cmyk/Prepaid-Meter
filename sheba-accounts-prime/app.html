@@ -934,7 +934,7 @@ function viewChart(){chartSel=0;const groups=[...new Set(Object.values(S.ledgers
  $("main").innerHTML=head(chartMode==="alter"?"Accounts Ledger Alter":"Chart of Accounts",Object.keys(S.ledgers).length.toLocaleString()+" ledgers • closing as on "+period.to+(chartMode==="alter"?" • click a ledger to alter":""))+`
  <div class="card"><div class="filterbar noprint">
  <label>SEARCH LEDGER<input id="chartQ" class="inp" style="width:280px" placeholder="Type ledger name…" value="${esc(chartFilter.q)}"
-  oninput="chartFilter.q=this.value;chartSel=0;clearTimeout(window._ct);window._ct=setTimeout(renderChartRows,120)" onkeydown="chartKey(event)"></label>
+  autocomplete="off" oninput="chartFilter.q=this.value;chartSel=0;renderChartRows()" onkeydown="chartKey(event)"></label>
  <label>GROUP<select id="chartGroup" class="inp" onchange="chartFilter.group=this.value;renderChartRows()">
   <option value="">All Groups</option>${groups.map(g=>`<option ${g===chartFilter.group?"selected":""}>${esc(g)}</option>`).join("")}</select></label>
  <button class="btn" onclick="ledgerForm()">+ Create Ledger</button>
@@ -944,12 +944,17 @@ function viewChart(){chartSel=0;const groups=[...new Set(Object.values(S.ledgers
  <tbody id="chartBody"></tbody><tfoot id="chartFoot"></tfoot></table></div>
  <p class="muted mt" id="chartNote"></p></div>`;
  renderChartRows()}
-function renderChartRows(){const body=$("chartBody");if(!body)return;
+let _chartNamesCache={key:"",rows:null};
+function chartNameRows(){const key=company+"|"+Object.keys(S.ledgers).length+"|"+_dataVer;
+ if(_chartNamesCache.key===key&&_chartNamesCache.rows)return _chartNamesCache.rows;
+ const rows=Object.keys(S.ledgers).map(n=>({n,lower:n.toLowerCase(),parent:S.ledgers[n].parent||"Suspense A/c"}))
+  .sort((a,b)=>a.parent<b.parent?-1:a.parent>b.parent?1:(a.n<b.n?-1:a.n>b.n?1:0));
+ _chartNamesCache={key,rows};return rows}
+function renderChartRows(scrollSel){const body=$("chartBody");if(!body)return;
  const totals=ledgerTotals();const q=chartFilter.q.trim().toLowerCase();
- const names=Object.keys(S.ledgers)
-  .filter(n=>(!q||n.toLowerCase().includes(q))&&(!chartFilter.group||(S.ledgers[n].parent||"Suspense A/c")===chartFilter.group))
-  .sort((a,b)=>{const ga=S.ledgers[a].parent||"",gb=S.ledgers[b].parent||"";
-   return ga<gb?-1:ga>gb?1:(a<b?-1:a>b?1:0)});
+ const names=chartNameRows()
+  .filter(r=>(!q||r.lower.includes(q))&&(!chartFilter.group||r.parent===chartFilter.group))
+  .map(r=>r.n);
  const shown=names.slice(0,300);chartShownNames=shown;
  if(chartSel>=shown.length)chartSel=Math.max(0,shown.length-1);
  body.innerHTML=shown.map((n,i)=>{const t=totals[n]||{opening:0,dr:0,cr:0,closing:0};
@@ -969,7 +974,7 @@ function renderChartRows(){const body=$("chartBody");if(!body)return;
  <th class="r">Dr ${fmt(oDr)}<br>Cr ${fmt(oCr)}</th><th class="r">${fmt(dr)}</th><th class="r">${fmt(cr)}</th>
  <th class="r">Dr ${fmt(cDr)}<br>Cr ${fmt(cCr)}</th><th class="noprint"></th></tr>`;
  $("chartCount").textContent=names.length.toLocaleString()+" ledgers shown";
- const selRow=body.querySelector("tr.sel");if(selRow&&document.activeElement&&document.activeElement.id==="chartQ")selRow.scrollIntoView({block:"nearest"});
+ if(scrollSel){const selRow=body.querySelector("tr.sel");if(selRow)selRow.scrollIntoView({block:"nearest"})}
  $("chartNote").textContent=chartMode==="alter"?"Click a ledger (or press Enter) to alter name, group and opening balance. Renaming updates voucher references.":names.length>300?"Showing first 300 rows — use Search or Group filter to narrow. Totals above cover all "+names.length.toLocaleString()+" filtered ledgers.":"Click a row to open the ledger statement."}
 function ledgerForm(name){const l=name?S.ledgers[name]:{name:"",parent:"Sundry Debtors",opening:0};
  const groups=[...new Set([...Object.keys(BUILTIN_GROUPS),...Object.keys(S.groups)])].filter(g=>g!=="Primary").sort();
@@ -2270,17 +2275,24 @@ function openVoucherDirect(){const ok=["Contra","Payment","Receipt","Journal","S
 function voucherMenu(){openVoucherDirect()}
 function openLedgerAlter(){chartMode="alter";chartFilter={q:"",group:""};go("chart");focusChartQ()}
 function chartKey(e){e.stopPropagation();
- if(e.key==="Escape"){e.preventDefault();go("gateway");return}
+ if(e.key==="Escape"){e.preventDefault();
+  if(chartFilter.q||chartFilter.group){chartFilter={q:"",group:""};chartSel=0;
+   const q=$("chartQ");if(q){q.value="";q.focus()}const g=$("chartGroup");if(g)g.value="";
+   renderChartRows()}
+  else go("gateway");return}
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
   chartSel=Math.min(Math.max(chartSel+(e.key==="ArrowDown"?1:-1),0),Math.max(0,chartShownNames.length-1));
-  renderChartRows()}
+  renderChartRows(true)}
  else if(e.key==="Enter"){e.preventDefault();const n=chartShownNames[chartSel]||chartShownNames[0];
   if(n)(chartMode==="alter"?ledgerForm:ledgerStatement)(n)}}
 document.addEventListener("keydown",e=>{
  if(view!=="chart"||$("modal").innerHTML||e.ctrlKey||e.metaKey||e.altKey)return;
  const t=e.target,typing=t&&t.closest&&t.closest("input,textarea,select,[contenteditable]");
- if(typing||e.key.length!==1)return;
+ if(typing)return;
  const q=$("chartQ");if(!q)return;
+ if(e.key==="Backspace"){e.preventDefault();q.focus();chartFilter.q=chartFilter.q.slice(0,-1);
+  q.value=chartFilter.q;chartSel=0;renderChartRows();return}
+ if(e.key.length!==1)return;
  e.preventDefault();q.focus();chartFilter.q+=e.key;q.value=chartFilter.q;chartSel=0;renderChartRows()},true);
 const SEQ_ACTIONS={"S":()=>go("stock"),"DAL":()=>openLedgerSearch(),
  "DT":()=>go("trial"),"DB":()=>go("bs"),"DP":()=>go("pl"),"DS":()=>go("stock"),
@@ -2317,7 +2329,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.12";
+const APP_VERSION="2.8.13";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3900,7 +3912,8 @@ vfFieldKey=function(e,el){
 
 /* List panel: Prime order, starts-with first */
 vfPickList=function(){const q=(vfPickState.q||"").trim().toLowerCase();
- const names=vfPickState.kind==="item"?stockItemNames():Object.keys(S.ledgers).sort();
+ const kind=(typeof pickKind==="function"&&vfPickState.target)?pickKind(vfPickState.target):vfPickState.kind;
+ const names=kind==="item"?stockItemNames():kind==="cashbank"?bankLedgers().sort():Object.keys(S.ledgers).sort();
  if(!q)return names.slice(0,200);
  const sw=names.filter(n=>n.toLowerCase().startsWith(q));
  const inc=names.filter(n=>!n.toLowerCase().startsWith(q)&&n.toLowerCase().includes(q));
@@ -4334,8 +4347,13 @@ document.addEventListener("focusout",e=>{
    Partial typed name (nihal / sales vi) resolves to full master name on Enter
    or leaving the field; item Rate auto-fills from last sale/purchase rate. */
 (function(){
-function pickKind(target){return /^item-/.test(target)?"item":"ledger"}
-function masterNames(kind){return kind==="item"?stockItemNames():Object.keys(S.ledgers).sort()}
+function pickKind(target){
+ if(/^item-/.test(target))return "item";
+ if(vf&&["Receipt","Payment","Contra"].includes(vf.type)&&vf.mode==="single"
+    &&["accountLedger","fromAcc","toAcc"].includes(target))return "cashbank";
+ return "ledger"}
+function masterNames(kind){return kind==="item"?stockItemNames()
+ :kind==="cashbank"?bankLedgers().sort():Object.keys(S.ledgers).sort()}
 function resolveName(kind,value){
  const q=(value||"").trim();if(!q)return "";
  const names=masterNames(kind),ql=q.toLowerCase();
@@ -4411,7 +4429,8 @@ function resolveAllPicks(){
   const val=(fieldValue(t)||"").trim();if(!val)continue;
   const kind=pickKind(t),resolved=resolveName(kind,val);
   if(!resolved){
-   alert("Please select a valid "+(kind==="item"?"stock item":"ledger")+" from the list: "+val);
+   alert(kind==="cashbank"?"Account must be Cash or Bank. Please select Cash or a Bank ledger: "+val
+    :"Please select a valid "+(kind==="item"?"stock item":"ledger")+" from the list: "+val);
    renderVoucherForm();
    setTimeout(()=>{const el=document.querySelector(`[data-target="${t}"]`);
     if(el){el.focus();el.select&&el.select();vfPick(el)}},40);
@@ -4435,7 +4454,7 @@ function focusSel2(sel){if(!sel)return;setTimeout(()=>{const el=document.querySe
 const _fieldKey=vfFieldKey;
 vfFieldKey=function(e,el){
  if(e.key==="Enter"&&el.dataset&&el.dataset.target&&el.value.trim()){
-  const target=el.dataset.target,kind=el.dataset.kind||pickKind(target);
+  const target=el.dataset.target,kind=pickKind(target);
   const typed=el.value.trim();
   let resolved="";
   if(vfPickState&&vfPickState.target===target&&(vfPickState.list||[]).length
@@ -4443,9 +4462,10 @@ vfFieldKey=function(e,el){
   else resolved=resolveName(kind,typed);
   e.preventDefault();
   if(!resolved){
-   alert("No "+(kind==="item"?"stock item":"ledger")+" found for: "+typed
+   alert(kind==="cashbank"?"Account must be Cash or Bank. Please select Cash or a Bank ledger."
+    :"No "+(kind==="item"?"stock item":"ledger")+" found for: "+typed
      +". Please select from the list or Create.");
-   vfPick(el);return}
+   el.focus();el.select&&el.select();vfPick(el);return}
   vfSetPick(target,resolved);vfPickState=null;
   const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
   renderVoucherForm();
@@ -4459,7 +4479,7 @@ document.addEventListener("focusout",e=>{
  if(!el.classList||!el.classList.contains("vf-pick")||!el.dataset.target)return;
  const target=el.dataset.target,typed=el.value.trim();
  if(!typed)return;
- const resolved=resolveName(el.dataset.kind||pickKind(target),typed);
+ const resolved=resolveName(pickKind(target),typed);
  if(!resolved||resolved===typed)return;
  setTimeout(()=>{
   if(view!=="voucher"||!vf)return;
