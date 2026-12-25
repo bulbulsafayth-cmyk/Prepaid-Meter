@@ -1521,6 +1521,8 @@ function viewUtilities(){$("main").innerHTML=head("Utilities","Backup, restore a
  <button class="btn2" onclick="invoiceSettingsModal()">Open Templates</button></div>
  <div class="card"><h2>All Features</h2><p class="muted">Cost centres, budgets, orders, batches, users and more.</p>
  <button class="btn2" onclick="featuresMenu()">Open Feature List</button></div>
+ <div class="card"><h2>Delete Vouchers</h2><p class="muted">Delete all vouchers of ${esc(company)} only. Ledgers, groups, stock items and company settings will stay.</p>
+ <button class="btn-danger" onclick="deleteAllVouchers()">Delete All Vouchers</button></div>
  <div class="card"><h2>Demo Data</h2><p class="muted">Try the software with sample data before importing real data.</p>
  <p class="row"><button class="btn2" onclick="loadDemo()">Load Demo</button>
  <button class="btn-danger" onclick="clearData()">Clear All Data</button></p></div>
@@ -1572,6 +1574,14 @@ function loadDemo(){if(S.vouchers.length&&!confirm("Load demo data? Current data
  audit("Load Demo","Sample data");save();go("dashboard")}
 function clearData(){if(!confirm("Clear ALL "+company+" data? This cannot be undone. Take a backup first."))return;
  S=blankState();audit("Clear Data",company);save();go("gateway")}
+async function deleteAllVouchers(){const n=(S.vouchers||[]).length;
+ if(!n)return alert("No vouchers to delete in "+company+".");
+ if(!confirm("Delete ALL "+n.toLocaleString("en-IN")+" vouchers of "+company+"?\n\nLedgers, groups, stock items and company settings will stay. This cannot be undone — take a Backup first (Y: Data > Backup)."))return;
+ if(!confirm("Are you sure? "+n.toLocaleString("en-IN")+" vouchers will be deleted permanently."))return;
+ S.vouchers=[];S.syncPosted=[];
+ audit("Delete All Vouchers",n+" vouchers deleted; masters kept");
+ const ok=await saveNow();if(!ok)return;
+ alert(n.toLocaleString("en-IN")+" vouchers deleted. Ledgers and stock items are still here.");go("gateway")}
 /* ================= v2.0 — latest TallyPrime applicable features ================= */
 function ensureSettings(){if(!S.settings)S.settings={};const d={tiles:{sales:1,purchase:1,cashflow:1,receivable:1,payable:1,stock:1,profit:1,cashbank:1},
  invoice:{template:"classic",logo:"",watermark:"",font:"Segoe UI"},backup:{schedule:"off",last:""},tryDismissed:false,used:{},currentUser:"Admin"};
@@ -2121,7 +2131,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.2";
+const APP_VERSION="2.7.3";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
