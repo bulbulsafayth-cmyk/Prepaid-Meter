@@ -453,17 +453,17 @@ function classify(ledger){const chain=groupChain(ledger.parent||"");
  if(has("Current Liabilities")||has("Loans (Liability)")||has("Capital Account")||has("Branch / Divisions"))return"liability";
  return"asset"}
 function ledgerBalances(from,to){const bal={};for(const n in S.ledgers)bal[n]=+S.ledgers[n].opening||0;
- for(const v of S.vouchers){if(v.date>to)continue;for(const e of v.entries){if(!(e.ledger in bal))bal[e.ledger]=0;bal[e.ledger]+=+e.amount||0}}return bal}
-function periodMovement(from,to){const mv={};for(const v of S.vouchers){if(v.date<from||v.date>to)continue;
+ for(const v of S.vouchers){if(v.cancelled||v.optional||v.date>to)continue;for(const e of v.entries){if(!(e.ledger in bal))bal[e.ledger]=0;bal[e.ledger]+=+e.amount||0}}return bal}
+function periodMovement(from,to){const mv={};for(const v of S.vouchers){if(v.cancelled||v.optional||v.date<from||v.date>to)continue;
  for(const e of v.entries)mv[e.ledger]=(mv[e.ledger]||0)+(+e.amount||0)}return mv}
 function netProfit(from,to){const mv=periodMovement(from,to);let p=0;
  for(const n in mv){const l=S.ledgers[n];if(l&&["income","expense"].includes(classify(l)))p+=mv[n]}return p}
 function balText(b){return fmt(Math.abs(b))+(b<0?' <span class="dr">Dr</span>':b>0?' <span class="cr">Cr</span>':"")}
 function outstandingBills(){const bills={};
- for(const v of S.vouchers)for(const e of v.entries)for(const b of(e.bills||[])){
+ for(const v of S.vouchers){if(v.cancelled||v.optional)continue;for(const e of v.entries)for(const b of(e.bills||[])){
   const k=e.ledger+"||"+b.name;if(!bills[k])bills[k]={ledger:e.ledger,name:b.name,amount:0,date:v.date,due:b.due||""};
   bills[k].amount+=(+b.amount||0);if(b.due)bills[k].due=b.due}
- return Object.values(bills).filter(b=>Math.abs(b.amount)>0.5).sort((a,b)=>(a.due||"9999")<(b.due||"9999")?-1:1)}
+ }return Object.values(bills).filter(b=>Math.abs(b.amount)>0.5).sort((a,b)=>(a.due||"9999")<(b.due||"9999")?-1:1)}
 
 /* ---------- dashboard ---------- */
 function drawChart(){const c=$("chart");if(!c)return;const x=c.getContext("2d");
@@ -804,7 +804,7 @@ function vfBuildEntries(){const c=vfCalc(),entries=[];let inventory=[];
   entries.push({ledger:vf.party,amount:saleSide?-c.total:c.total,bills:partyBills(saleSide?-1:1)});
   entries.push({ledger:vf.accountLedger,amount:saleSide?c.subtotal:-c.subtotal,bills:[]});
   for(const a of vf.addLines)if(a.ledger&&a._amt)entries.push({ledger:a.ledger,amount:saleSide?a._amt:-a._amt,bills:[]});
-  if(c.roundOff)entries.push({ledger:"Round Off",amount:saleSide?-c.roundOff:c.roundOff,bills:[]});
+  if(c.roundOff)entries.push({ledger:"Round Off",amount:saleSide?c.roundOff:-c.roundOff,bills:[]});
   inventory=vf.items.filter(i=>i.item&&(+i.qty||0)>0).map(i=>{const amt=(+i.qty)*(+i.rate)-(+i.disc||0);
    return{item:i.item,qty:+i.qty,rate:+i.rate,disc:+i.disc||0,amount:(vf.type==="Purchase"||vf.type==="Credit Note")?-amt:amt}});
  }else if(vf.mode==="accounting"){
@@ -812,8 +812,11 @@ function vfBuildEntries(){const c=vfCalc(),entries=[];let inventory=[];
   entries.push({ledger:vf.party,amount:saleSide?-c.partsTotal:c.partsTotal,bills:partyBills(saleSide?-1:1)});
   for(const p of vf.parts)if(p.ledger&&+p.amount)entries.push({ledger:p.ledger,amount:saleSide?+p.amount:-+p.amount,bills:[]});
  }else if(vf.mode==="single"&&vf.type==="Contra"){
-  const amt=+((vf.parts[0]||{}).amount)||0;
-  entries.push({ledger:vf.toAcc,amount:-amt,bills:[]},{ledger:vf.fromAcc,amount:amt,bills:[]});
+  const parts=vf.parts.filter(x=>x.ledger&&+x.amount);
+  const amt=parts.reduce((t,x)=>t+(+x.amount),0)||+((vf.parts[0]||{}).amount)||0;
+  entries.push({ledger:vf.toAcc,amount:-amt,bills:[]});
+  if(parts.length)parts.forEach(x=>entries.push({ledger:x.ledger,amount:+x.amount,bills:[]}));
+  else entries.push({ledger:vf.fromAcc,amount:amt,bills:[]});
  }else if(vf.mode==="single"){
   const pay=vf.type==="Payment";
   entries.push({ledger:vf.accountLedger,amount:pay?c.partsTotal:-c.partsTotal,bills:[]});
@@ -1727,7 +1730,7 @@ function parseBankCSV(text,bankLedger){const rows=text.split(/\r?\n/).filter(r=>
  return out}
 function bankMatchCandidates(line){const banks=bankLedgers();const out=[];
  for(const v of S.vouchers){if(v.cleared)continue;
-  for(const e of v.entries){if(e.ledger!==line.bankLedger&&!banks.includes(e.ledger))continue;
+  for(const e of v.entries){if(e.ledger!==line.bankLedger)continue;
    const vAmt=-e.amount; /* debit entry = money into bank */
    const diff=Math.abs(vAmt-line.amount),days=Math.abs((new Date(v.date)-new Date(line.date))/864e5);
    if(diff<0.01&&days<=3)out.push({v,kind:"exact",days,diff});
@@ -2117,7 +2120,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.0";
+const APP_VERSION="2.7.1";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3781,6 +3784,43 @@ printInvoice=function(id){_inv27(id);const v=findVoucher(id);if(!v)return;ensure
  el.insertAdjacentHTML('beforeend',`<p class="mt"><b>Amount in words:</b> ${amountInWords(total)}</p>
  ${c.address?`<p class="muted">${esc(company)} • ${esc(c.address)}${c.phone?' • '+esc(c.phone):''}${c.bin?' • BIN/TIN: '+esc(c.bin):''}</p>`:''}
  ${c.terms?`<p class="muted"><b>Terms:</b> ${esc(c.terms)}</p>`:''}`)};
+})();
+
+/* ===== v2.7.1 audit money fixes: PL profit lines, gateway hotkeys, Prime Ctrl keys, add-ledger line ===== */
+(function(){
+const _pl=viewPL;
+viewPL=function(){_pl();const mv=periodMovement(period.from,period.to);
+ let sales=0,purch=0,di=0,de=0,ii=0,ie=0;
+ for(const n in mv){const l=S.ledgers[n];if(!l)continue;const ch=groupChain(l.parent);
+  if(ch.includes('Sales Accounts'))sales+=mv[n];else if(ch.includes('Purchase Accounts'))purch+=-mv[n];
+  else if(ch.includes('Direct Incomes'))di+=mv[n];else if(ch.includes('Direct Expenses'))de+=-mv[n];
+  else if(ch.includes('Indirect Incomes'))ii+=mv[n];else if(ch.includes('Indirect Expenses'))ie+=-mv[n]}
+ const gross=sales+di-purch-de,net=gross+ii-ie;
+ const el=document.querySelector('#main');if(el)el.insertAdjacentHTML('beforeend',
+ `<div class="card mt"><table><tr><th>Particulars</th><th class="r">Amount</th></tr>
+ <tr><td>Sales</td><td class="r">${fmt(sales)}</td></tr>
+ <tr><td>Purchase + Direct Expenses</td><td class="r">${fmt(purch+de)}</td></tr>
+ <tr><td><b>Gross Profit</b></td><td class="r"><b>${fmt(gross)}</b></td></tr>
+ <tr><td>Indirect Income − Indirect Expenses</td><td class="r">${fmt(ii-ie)}</td></tr>
+ <tr><td><b>Nett Profit</b></td><td class="r"><b>${fmt(net)}</b></td></tr></table>
+ <p class="muted">Stock change is not added here — closing stock value is in Stock Summary (S), to avoid double counting against the matched Trial Balance.</p></div>`)};
+document.addEventListener('keydown',e=>{
+ const tag=(e.target.tagName||'').toLowerCase();
+ if(view==='gateway'&&!e.ctrlKey&&!e.altKey&&tag!=='input'&&tag!=='textarea'&&tag!=='select'){
+  const map={c:()=>createMenu(),h:()=>openLedgerSearch(),k:()=>companyModal(),n:()=>go('bankrec'),
+   b:()=>go('bs'),p:()=>go('pl'),r:()=>go('ratio'),o:()=>go('dashboard'),q:()=>quitDialog()};
+  const fn=map[e.key.toLowerCase()];if(fn&&e.key.length===1){e.preventDefault();fn();return}}
+ if(view==='voucher'&&vf&&e.ctrlKey){const k=e.key.toLowerCase();
+  const map={f:()=>vfAutofill(),i:()=>vfMoreDetails(),o:()=>vfRelatedReports(),l:()=>vfToggleOptional(),t:()=>vfTogglePostDated(),p:()=>{if(vf.id)printInvoice(vf.id);else window.print()}};
+  if(map[k]){e.preventDefault();map[k]();return}}
+ if(e.ctrlKey&&e.key.toLowerCase()==='q'){e.preventDefault();go('gateway');return}
+ if(e.ctrlKey&&e.key.toLowerCase()==='e'&&view!=='voucher'){e.preventDefault();exportCurrentReport();return}
+ if(e.ctrlKey&&e.key.toLowerCase()==='m'&&view!=='voucher'){e.preventDefault();shareCurrentReport();return}
+},true);
+/* one blank additional-ledger line always reachable in item invoice */
+const _rv=renderVoucherForm;
+renderVoucherForm=function(){if(vf&&vf.mode==='item'&&!vf.addLines.some(a=>!a.ledger))
+  vf.addLines.push({ledger:'',amount:'',percent:''});_rv()};
 })();
 </script>
 
