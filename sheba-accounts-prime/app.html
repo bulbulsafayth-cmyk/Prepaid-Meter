@@ -2445,7 +2445,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.26";
+const APP_VERSION="2.8.27";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3772,30 +3772,6 @@ function amt(target,value,extra){return `<input class="inp vf-field r-inp" data-
 
 vfSidebar=function(){const cur=vf.type;
  const it=(k,l,fn,o={})=>`<div class="fbtn${o.grey?" grey":""}${o.on?" on":""}" ${o.grey?"":`onclick="${fn}"`}><span class="key">${k}</span>: ${l}</div>`;
- if(["Sales","Receipt","Payment","Contra","Journal","Purchase"].includes(cur))return `<aside class="vch-side">
- ${it("F1","Inventory Vouchers","voucherTypePopup()")}
- ${it("F2","Date","periodModal()")}${it("F3","Company","companyModal()")}
- <div class="gap"></div>
- ${it("F4","Contra","voucherForm('Contra')",{grey:cur==="Contra"})}
- ${it("F5","Payment","voucherForm('Payment')",{grey:cur==="Payment"})}
- ${it("F6","Receipt","voucherForm('Receipt')",{grey:cur==="Receipt"})}
- ${it("F7","Journal","voucherForm('Journal')",{grey:cur==="Journal"})}
- ${it("F8","Sales","voucherForm('Sales')",{grey:cur==="Sales"})}
- ${it("Alt+F8","Credit Note","voucherForm('Credit Note')")}
- ${it("F9","Purchase","voucherForm('Purchase')",{grey:cur==="Purchase"})}
- ${it("Alt+F9","Debit Note","voucherForm('Debit Note')")}
- ${it("F10","Reversing Journal","voucherTypePopup()")}
- ${it("Ctrl+F10","Memo","voucherTypePopup()")}
- ${it("S","Stock Query","go('stock')")}
- <div class="sp"></div>
- ${it("I","Accounting Invoice","vfModePopup()")}
- ${it("V","As Voucher","vfModePopup()")}
- ${it("T","Post-Dated","vfTogglePostDated()",{on:!!vf.postDated})}
- ${it("L","Optional","vfToggleOptional()",{on:vf.optional})}
- <div class="gap"></div>
- ${it("F11","Features","featuresModal()")}
- ${it("F12","Configure","vfConfigure()")}
- </aside>`;
  return `<aside class="vch-side">
  ${it("F2","Date","periodModal()")}${it("F3","Company","companyModal()")}
  <div class="gap"></div>
@@ -3807,8 +3783,10 @@ vfSidebar=function(){const cur=vf.type;
  ${it("F9","Purchase","voucherForm('Purchase')",{grey:cur==="Purchase"})}
  ${it("F10","Other Vouchers","voucherTypePopup()")}
  <div class="gap"></div>
- ${it("E","Autofill","vfAutofill()")}${it("H","Change Mode","vfModePopup()")}
- ${it("I","More Details","vfMoreDetails()")}${it("Q","Related Reports","vfRelatedReports()")}
+ ${it("E","Autofill","vfAutofill()")}
+ ${it("H","Change Mode","vfModePopup()")}
+ ${it("I","More Details","vfMoreDetails()")}
+ ${it("Q","Related Reports","vfRelatedReports()")}
  <div class="gap"></div>
  ${it("L","Optional","vfToggleOptional()",{on:vf.optional})}
  ${it("T","Post-Dated","vfTogglePostDated()",{on:!!vf.postDated})}
@@ -3817,7 +3795,6 @@ vfSidebar=function(){const cur=vf.type;
  <div class="sp"></div>
  ${it("F12","Configure","vfConfigure()")}
  </aside>`};
-
 vfBottomBar=function(){const cell=(k,l,fn,grey)=>`<div class="cell${grey?" grey":""}" ${grey?"":`onclick="${fn}"`}><b>${k}</b>: ${l}</div>`;
  return `<div class="bottombar">${cell("Q","Quit","vfQuit()")}<div class="cell"></div><div class="cell"></div>
  ${cell("A","Accept","vfAccept()")}<div class="cell"></div><div class="cell"></div>
@@ -3906,9 +3883,9 @@ renderVoucherForm=function(){if(!vf)return;
  }else if(single){
   const accName=vf.type==="Contra"?vf.toAcc:vf.accountLedger;
   const accTarget=vf.type==="Contra"?"toAcc":"accountLedger";
-  /* Receipt + Payment (Afia): Particulars on top, Account below — she
-     works fast this way. Contra keeps Account first. */
-  const partFirst=["Receipt","Payment"].includes(vf.type);
+  /* Receipt (Afia habit): Particulars on top, Account below.
+     Payment (Prime screenshot): Account on top, Particulars below. */
+  const partFirst=vf.type==="Receipt";
   const accRow=`<div class="vch-row"${partFirst?' style="margin-top:10px"':""}><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
    <span>${pick(accTarget,accName)}</span></div>${balLine(accName,["Payment","Contra","Receipt"].includes(vf.type)?"Cur Bal":undefined)}`;
   head=partFirst?"":accRow;
@@ -5034,7 +5011,7 @@ function rolesInOrder(){
   return vf.lines.map((l,ix)=>l.ledger?"line-"+ix:null).filter(Boolean);
  if(single){
   const parts=vf.parts.map((p,ix)=>p.ledger?"part-"+ix:null).filter(Boolean);
-  return ["Receipt","Payment"].includes(vf.type)?parts.concat(["account"]):["account"].concat(parts)}
+  return vf.type==="Receipt"?parts.concat(["account"]):["account"].concat(parts)}
  if(["Receipt","Journal"].includes(vf.type))
   return vf.lines.map((l,ix)=>l.ledger?"line-"+ix:null).filter(Boolean);
  return []}
@@ -5339,7 +5316,7 @@ ledgerStatement=function(name,from,to){
 </script>
 
 <script>
-/* ===== v2.8.25 Payment = Particulars (Debit) top, Account (Credit) below =====
+/* ===== v2.8.25/27 Payment: Account top, Particulars below (Prime EDU) =====
    Afia: Payment mane company/supplier ba expense-ke payment — Particulars-e
    company/expense, niche payment method Cash ba Bank/Cheque. Same habit as
    Receipt: Particulars first, Amount far right, Account below, Narration.
@@ -5372,18 +5349,7 @@ renderVoucherForm=function(){_render25();if(!isPay())return;
  if(vf.parts.some(p=>p.ledger))
   document.querySelectorAll('.vch-tbl [data-target^="part-"]').forEach(el=>{
    if(!el.value.trim()){const tr=el.closest("tr");if(tr)tr.remove()}});
- document.querySelectorAll(".vch-tbl th").forEach(el=>{
-  if(el.textContent.trim()==="Particulars")el.textContent="Particulars (Debit)"});
- document.querySelectorAll(".vch-body .vch-lbl").forEach(el=>{
-  if(el.textContent.trim()==="Account")el.textContent="Account (Credit)"});
- const part0=document.querySelector('[data-target="part-0"]');
- if(part0&&!part0.value)part0.placeholder="Company / Expense";
  const body=document.querySelector(".vch-body");
- if(body&&!body.querySelector(".payment-note")){
-  const d=document.createElement("div");d.className="payment-note";
-  d.style.cssText="color:#5b6b76;font-size:12.5px;margin:2px 0 6px";
-  d.textContent="Payment — Particulars (Debit) is the company / expense, paid from Account (Credit): Cash / Bank.";
-  body.insertBefore(d,body.firstChild)}
  /* optional Cheque No./Date when paying from Bank */
  if(isBankAcc(vf.accountLedger)&&body&&!body.querySelector("[data-cheque-no]")){
   const a=vf.bankAlloc||{};
@@ -5398,14 +5364,15 @@ renderVoucherForm=function(){_render25();if(!isPay())return;
   const narr=body.querySelector(".vch-foot");
   if(narr)body.insertBefore(row,narr);else body.appendChild(row)}
  if(window.vfUpdateProjBal)vfUpdateProjBal()};
-/* Enter flow: Particulars -> Amount -> Account -> Cheque (bank) -> Narration */
+/* Enter flow (Prime): Account -> Particulars -> Amount -> Cheque (bank) -> Narration */
 const _key25=vfFieldKey;
 vfFieldKey=function(e,el){
  if(e.key==="Enter"&&isPay()&&el.dataset){
   if(/^partamt-\d+$/.test(el.dataset.amt||"")){
    e.preventDefault();if(window.vfSyncDom)vfSyncDom();vfPickState=null;
    renderVoucherForm();
-   setTimeout(()=>{const a=document.querySelector('[data-target="accountLedger"]');
+   setTimeout(()=>{const a=document.querySelector(
+     isBankAcc(vf.accountLedger)?"[data-cheque-no]":"[data-narr]");
     if(a){a.focus();a.select&&a.select()}},40);return}
   if(el.dataset.target==="accountLedger"){
    e.preventDefault();
@@ -5417,8 +5384,7 @@ vfFieldKey=function(e,el){
    const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
    if(!isBankAcc(resolved))delete vf.bankAlloc;
    renderVoucherForm();
-   setTimeout(()=>{const n=document.querySelector(
-     isBankAcc(resolved)?"[data-cheque-no]":"[data-narr]");
+   setTimeout(()=>{const n=document.querySelector('[data-target="part-0"]');
     if(n){n.focus();n.select&&n.select()}},40);return}
   if(el.dataset.chequeNo){e.preventDefault();syncCheque();
    const n=document.querySelector("[data-cheque-date]");
@@ -5549,3 +5515,19 @@ voucherForm=function(type,id){_form26(type,id);if(!vf)return;
 })();
 </script>
 
+<script>
+/* ===== v2.8.27 Payment simple like Prime EDU + right sidebar features =====
+   Afia sent real TallyPrime EDU Payment screenshot: Account: Cash on top
+   with Current balance, Particulars below, Narration bottom, right
+   sidebar all features. Payment now Account-first (Receipt stays
+   Particulars-top, her habit). Sidebar on every voucher screen:
+   F2 Date, F3 Company, F4 Contra, F5 Payment, F6 Receipt, F7 Journal,
+   F8 Sales, F9 Purchase, F10 Other Vouchers, Autofill, Change Mode,
+   More Details, Related Reports, Optional, Post-Dated, Unused Vch No.,
+   F12 Configure. Bottom X label: Cancel Vch (Prime). Apex colours. */
+(function(){
+const _bar27=vfBottomBar;
+vfBottomBar=function(){let h=_bar27();
+ return h.replace("<b>X</b>: Cancel</div>","<b>X</b>: Cancel Vch</div>")};
+})();
+</script>
