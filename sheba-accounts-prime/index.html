@@ -630,6 +630,7 @@ function renderVoucherForm(){const c=vfCalc(),cfg=vfCfg(),isInv=["Sales","Purcha
   ${c.roundOff?`<p class="muted">Round Off: ${fmt(c.roundOff)}</p>`:""}
   <div class="vch-total"><span>Total</span><b>৳ ${fmt(c.total)}</b></div>`;
  }else if(vf.mode==="accounting"&&isInv){
+  if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
   body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th><th class="noprint"></th></tr></thead><tbody>
   ${vf.parts.map((p,ix)=>`<tr><td>${vfPickInput("part-"+ix,p.ledger,"Select "+(vf.type==="Sales"?"sales":"purchase")+" ledger")}</td>
    <td><input class="inp vf-field r-inp" type="number" step="any" value="${p.amount}" onchange="vf.parts[${ix}].amount=this.value;vfDirty();renderVoucherForm()" onkeydown="vfFieldKey(event,this)"></td>
@@ -2133,7 +2134,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.5";
+const APP_VERSION="2.7.6";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3377,12 +3378,13 @@ vfQuit=function(){if(cbReturn){
    No extra buttons or shortcut hints on the entry screen. */
 (function(){
 const st=document.createElement('style');st.textContent=`
-.vch-wrap{grid-template-columns:1fr 190px;min-height:calc(100vh - 96px)}
+.vch-wrap{grid-template-columns:minmax(0,1fr) 190px;min-height:calc(100vh - 96px)}
+.vch-wrap:has(.selpanel.open){grid-template-columns:minmax(0,1fr) 290px 190px}
 .vch-main{display:flex;flex-direction:column;position:relative}
 .vch-typeline{display:flex;align-items:flex-start;gap:8px;padding:4px 10px 0}
 .vch-typebar{width:230px;margin-left:-10px;padding:2px 0;text-align:center}
 .vch-nono{padding-top:2px}.vch-nono input{width:64px;border:0;background:transparent;font-weight:700}
-.vch-datebox{margin-left:auto;text-align:right;line-height:1.3;padding-right:2px}
+.vch-datebox{margin-left:auto;flex:none;text-align:right;line-height:1.3;padding-right:2px}
 .vch-datebox input{border:0;background:transparent;font-weight:700;text-align:right;width:86px;padding:0}
 .vch-body{padding:14px 10px 8px 6px;display:flex;flex-direction:column;flex:1}
 .vch-row{display:flex;align-items:flex-start;gap:0;margin:0}
@@ -3394,13 +3396,14 @@ const st=document.createElement('style');st.textContent=`
 .vch-body .vf-pick:not(:focus){background:transparent;border-color:transparent}
 .curbal{font-style:italic;color:#5b6b76;font-size:12px;margin:0 0 2px 0}
 .curbal b{font-weight:400}
-.vch-tbl{width:100%;border-collapse:collapse;margin-top:4px}
+.vch-tbl{width:100%;border-collapse:collapse;margin-top:4px;table-layout:fixed}
 .vch-tbl th{background:transparent;color:#10222e;border:0;border-top:1px solid #9db3c2;border-bottom:1px solid #9db3c2;padding:3px 8px;font-size:12.5px;text-align:left}
 .vch-tbl th.r,.vch-tbl td.r{text-align:right}
 .vch-tbl td{border:0;padding:1px 8px;background:transparent;vertical-align:top}
 .vch-tbl tbody tr:nth-child(even),.vch-tbl tbody tr:hover{background:transparent}
-.vch-tbl .vf-pick{width:340px}
-.vch-tbl input.r-inp{width:130px;text-align:right}
+.vch-tbl .vf-pick{width:100%;max-width:430px}
+.vch-tbl input.r-inp{width:100%;max-width:130px;text-align:right}
+.vch-tbl .inp{border-bottom:1px dotted #9db3c2;background:rgba(255,255,255,.4);min-height:24px;box-sizing:border-box}
 .vch-tbl .dc{width:34px;padding-top:5px}
 .vch-tbl .onh{font-style:italic;color:#5b6b76;font-size:11.5px;padding-left:6px}
 .vch-foot{margin-top:auto;display:flex;align-items:flex-end;gap:20px;padding-top:30px}
@@ -3419,7 +3422,7 @@ const st=document.createElement('style');st.textContent=`
 .bottombar .cell{flex:1;background:#fff;margin:3px;border:1px solid #c3d5e2;padding:4px 8px;cursor:pointer;min-height:26px}
 .bottombar .cell.grey{color:#9aa7b1;cursor:default}
 .bottombar b{color:#2f6fb2;font-weight:400}
-.selpanel{position:absolute;right:190px;top:0;bottom:0;width:300px;background:#dceef8;border-left:1px solid #b9d2e2;z-index:5;display:none;flex-direction:column}
+.selpanel{position:static;width:auto;min-width:0;background:#dceef8;border-left:1px solid #b9d2e2;display:none;flex-direction:column;max-height:calc(100vh - 96px)}
 .selpanel.open{display:flex}
 .selhead{background:#2f6fb2;color:#fff;padding:5px 10px;font-size:12.5px}
 .selacts{text-align:right;padding:6px 12px;line-height:1.9;font-size:12.5px}
@@ -3427,7 +3430,7 @@ const st=document.createElement('style');st.textContent=`
 .selbody{flex:1;overflow:auto}
 .selrow{padding:2px 10px;font-size:12.5px;cursor:pointer}
 .selrow.sel{background:#f2c14e}.selrow:hover{background:#f7d98a}
-@media(max-width:900px){.vch-wrap{grid-template-columns:1fr}.vch-side{display:none}.selpanel{right:0}}
+@media(max-width:900px){.vch-wrap,.vch-wrap:has(.selpanel.open){grid-template-columns:minmax(0,1fr)}.vch-side{display:none}.selpanel{position:fixed;right:0;top:0;bottom:0;width:290px;z-index:20;max-height:none}}
 @media print{.vch-side,.bottombar,.selpanel{display:none!important}.vch-wrap{display:block}}
 `;document.head.appendChild(st);
 
@@ -3445,7 +3448,7 @@ function balLine(name){if(name&&S.ledgers[name]){const b=ledgerBalanceNow(name);
   return `<div class="curbal">Current balance <span style="margin-left:74px">: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</span></div>`}
  return `<div class="curbal">Current balance <span style="margin-left:74px">:</span></div>`}
 function pick(target,value,kind){return `<input class="inp vf-field vf-pick" data-target="${target}" data-kind="${kind||"ledger"}"
- value="${esc(value||"")}" autocomplete="off" onfocus="vfPick(this)" oninput="vfDirty();vfPick(this)"
+ value="${esc(value||"")}" placeholder="${kind==="item"?"Name of Item":""}" autocomplete="off" onfocus="vfPick(this)" oninput="vfDirty();vfPick(this)"
  onkeydown="vfFieldKey(event,this)" onchange="vfSetPick('${target}',this.value)">`}
 function amt(target,value,extra){return `<input class="inp vf-field r-inp" data-amt="${target}" type="number" step="any"
  value="${value===0?"0":(value||"")}" ${extra||""} onkeydown="vfFieldKey(event,this)">`}
@@ -3472,7 +3475,7 @@ vfSidebar=function(){const cur=vf.type;
  ${it("U","Unused Vch No.","vfUnusedNumbers()")}
  <div class="sp"></div>
  ${it("F12","Configure","vfConfigure()")}
- <div id="selPanel" class="selpanel"></div></aside>`};
+ </aside>`};
 
 vfBottomBar=function(){const cell=(k,l,fn,grey)=>`<div class="cell${grey?" grey":""}" ${grey?"":`onclick="${fn}"`}><b>${k}</b>: ${l}</div>`;
  return `<div class="bottombar">${cell("Q","Quit","vfQuit()")}<div class="cell"></div><div class="cell"></div>
@@ -3500,8 +3503,10 @@ renderVoucherForm=function(){if(!vf)return;
   const lbl=(vf.type==="Sales"||vf.type==="Credit Note")?"Sales ledger":"Purchase ledger";
   head+=`<div class="vch-row"><span class="vch-lbl">${lbl}</span><span class="vch-colon">:</span>
    <span>${pick("accountLedger",vf.accountLedger)}</span></div>`;
-  const disc=cfg.discCol!==false;
-  body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Quantity</th>
+  const disc=true;
+  if(!vf.items.length)vf.items=[{item:"",qty:"",rate:"",disc:""}];
+  if(!vf.addLines.length)vf.addLines=[{ledger:"",amount:"",percent:""}];
+  body=`<table class="vch-tbl"><colgroup><col><col style="width:112px"><col style="width:112px"><col style="width:48px"><col style="width:92px"><col style="width:152px"></colgroup><thead><tr><th>Particulars</th><th class="r">Quantity</th>
    <th class="r">Rate</th><th>per</th>${disc?'<th class="r">Disc.</th>':""}<th class="r">Amount</th></tr></thead><tbody>
   ${vf.items.map((i,ix)=>{const a=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);
    return `<tr><td>${pick("item-"+ix,i.item,"item")}${i.item?`<div class="onh">${fmt(stockOnHand(i.item))} ${esc((S.stock[i.item]||{}).unit||"")}</div>`:""}</td>
@@ -3526,11 +3531,13 @@ renderVoucherForm=function(){if(!vf)return;
    <span>${pick(accTarget,accName)}</span></div>${balLine(accName)}`;
   if(vf.type==="Contra"&&(!vf.parts.length||!vf.parts[0].ledger))
    vf.parts=[{ledger:vf.fromAcc||"",amount:(vf.parts[0]||{}).amount||""}];
+  if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
   body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th></tr></thead><tbody>
   ${vf.parts.map((p,ix)=>`<tr><td>${pick("part-"+ix,p.ledger)}</td>
    <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`).join("")}</tbody></table>`;
   total=fmt(c.partsTotal);
  }else{ /* Journal / Double Entry / As Voucher : By-To Particulars Debit Credit */
+  if(!vf.lines.length)vf.lines=[{ledger:"",dr:"",cr:"",dc:"By"}];
   body=`<table class="vch-tbl"><thead><tr><th colspan="2">Particulars</th>
    <th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
   ${vf.lines.map((l,ix)=>{const dc=l.dc||((+l.cr||0)>0?"By":"To");l.dc=dc;
@@ -3551,7 +3558,7 @@ renderVoucherForm=function(){if(!vf)return;
    <textarea class="vf-field" data-narr="1" rows="2" onkeydown="vfFieldKey(event,this)"
     onchange="vf.narration=this.value;vfDirty()">${esc(vf.narration||"")}</textarea></label>
    <div class="vch-total">${total}</div></div>
- </div>${vfBottomBar()}</div>${vfSidebar()}</div>`;
+ </div>${vfBottomBar()}</div><div id="selPanel" class="selpanel"></div>${vfSidebar()}</div>`;
  if(vfPickState)vfPickRender()};
 window.vfParseDate=parseDate;
 window.vfSetDate=function(s){const p=parseDate(s);if(p){vf.date=p;vfDirty()}renderVoucherForm();
