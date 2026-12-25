@@ -286,7 +286,7 @@ body{font-size:13.5px;background:#fff}
 <header class="top">
 <div class="findbar"><input id="findBox" placeholder="Find details entered in masters and transactions. (Alt+F)" onkeydown="if(event.key==='Enter'){openSmartFind(this.value)}" oninput="if(this.value.length>2)openSmartFind(this.value)"></div>
 <div class="toprow">
-<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.5</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
+<div class="logo" style="display:flex;align-items:center;gap:9px"><svg width="44" height="44" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" aria-label="Sheba Apex logo"><defs><linearGradient id="apexbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14666b"/><stop offset="1" stop-color="#05262b"/></linearGradient><linearGradient id="apexa" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#06b6d4"/><stop offset="1" stop-color="#34f5c5"/></linearGradient><linearGradient id="apexs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34f5c5"/><stop offset=".5" stop-color="#bbf7d0"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="apexglow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".38"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient><filter id="apexsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-opacity=".5"/></filter></defs><rect width="124" height="124" rx="28" fill="url(#apexbg)" stroke="#2dd4bf" stroke-opacity=".55"/><rect width="124" height="124" rx="28" fill="url(#apexglow)"/><g filter="url(#apexsh)"><path d="M62 16 L36 108 M62 16 L88 108" fill="none" stroke="url(#apexa)" stroke-width="11" stroke-linecap="round"/><path d="M102 38 C84 48 52 50 36 56 C20 62 18 72 32 75 L78 82 C94 84 104 90 98 97 C90 105 52 103 20 96 L22 89 C50 95 82 96 90 92 C94 89 86 86 74 85 L34 79 C16 76 12 62 30 54 C48 46 80 44 100 31 Z" fill="url(#apexs)"/></g></svg><div><div class="l1" style="font-style:normal">Sheba</div><div class="l2"><b>Apex</b> <span id="appVersion" style="font-size:10px">v2.6</span></div><div class="sub" id="compSub" style="display:none"></div></div></div>
 <nav class="topmenu">
 <span onclick="companyMenu()"><u>K</u>: Company</span>
 <span onclick="dataMenu()"><u>Y</u>: Data</span>
@@ -2086,7 +2086,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.5.3";
+const APP_VERSION="2.6.0";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3320,6 +3320,337 @@ vfQuit=function(){if(cbReturn){
   cbReturn=false;vf=null;vfPickState=null;
   cbVouchers(cb.ledger,cb.from,cb.to);return}
  _vfQuitCb()};
+})();
+</script>
+
+<script>
+/* ===== v2.6.0 Voucher entry: TallyPrime 7.2.1 structure, Apex colours =====
+   Header / Party-Account / Particulars / Amount / Narration / right sidebar /
+   bottom bar / field order / Enter flow / list panel / bill-wise / item table.
+   No extra buttons or shortcut hints on the entry screen. */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.vch-wrap{grid-template-columns:1fr 190px;min-height:calc(100vh - 96px)}
+.vch-main{display:flex;flex-direction:column;position:relative}
+.vch-typeline{display:flex;align-items:flex-start;gap:8px;padding:4px 10px 0}
+.vch-typebar{width:230px;margin-left:-10px;padding:2px 0;text-align:center}
+.vch-nono{padding-top:2px}.vch-nono input{width:64px;border:0;background:transparent;font-weight:700}
+.vch-datebox{margin-left:auto;text-align:right;line-height:1.3;padding-right:2px}
+.vch-datebox input{border:0;background:transparent;font-weight:700;text-align:right;width:86px;padding:0}
+.vch-body{padding:14px 10px 8px 6px;display:flex;flex-direction:column;flex:1}
+.vch-row{display:flex;align-items:flex-start;gap:0;margin:0}
+.vch-lbl{width:150px;flex:none;padding:3px 0}
+.vch-colon{width:14px;flex:none;padding:3px 0}
+.vch-body .inp{border:1px solid transparent;background:transparent;border-radius:0;padding:3px 6px;font:inherit}
+.vch-body .inp:focus{background:#fff3c4;border-color:#7fb0c9;outline:none}
+.vch-body .vf-pick{width:340px;max-width:60vw}
+.vch-body .vf-pick:not(:focus){background:transparent;border-color:transparent}
+.curbal{font-style:italic;color:#5b6b76;font-size:12px;margin:0 0 2px 0}
+.curbal b{font-weight:400}
+.vch-tbl{width:100%;border-collapse:collapse;margin-top:4px}
+.vch-tbl th{background:transparent;color:#10222e;border:0;border-top:1px solid #9db3c2;border-bottom:1px solid #9db3c2;padding:3px 8px;font-size:12.5px;text-align:left}
+.vch-tbl th.r,.vch-tbl td.r{text-align:right}
+.vch-tbl td{border:0;padding:1px 8px;background:transparent;vertical-align:top}
+.vch-tbl tbody tr:nth-child(even),.vch-tbl tbody tr:hover{background:transparent}
+.vch-tbl .vf-pick{width:340px}
+.vch-tbl input.r-inp{width:130px;text-align:right}
+.vch-tbl .dc{width:34px;padding-top:5px}
+.vch-tbl .onh{font-style:italic;color:#5b6b76;font-size:11.5px;padding-left:6px}
+.vch-foot{margin-top:auto;display:flex;align-items:flex-end;gap:20px;padding-top:30px}
+.vch-narr{flex:1;display:flex;gap:6px;align-items:flex-start}
+.vch-narr textarea{border:0;background:transparent;width:min(620px,80%);resize:none;padding:2px 4px;font:inherit}
+.vch-narr textarea:focus{background:#fff3c4;outline:1px solid #7fb0c9}
+.vch-total{width:190px;text-align:right;border-top:1px solid #667;border-bottom:3px double #667;padding:3px 8px;font-weight:700;font-variant-numeric:tabular-nums}
+.vch-side{background:#dceef8;border-left:1px solid #b9d2e2;padding:4px;display:flex;flex-direction:column;gap:2px}
+.vch-side .fbtn{background:#fff;border:1px solid #c3d5e2;padding:3px 8px;font-size:12.5px;cursor:pointer}
+.vch-side .fbtn:hover{background:#fff8dc}
+.vch-side .fbtn.grey{color:#9aa7b1;background:#eef3f6;cursor:default}
+.vch-side .fbtn.on{background:#fff3c4;border-color:#d9a92c;font-weight:700}
+.vch-side .key{color:#2f6fb2}
+.vch-side .gap{height:20px}.vch-side .sp{flex:1;min-height:18px}
+.bottombar{display:flex;background:#b9d9ee;border-top:1px solid #8ec9ec;font-size:12.5px}
+.bottombar .cell{flex:1;background:#fff;margin:3px;border:1px solid #c3d5e2;padding:4px 8px;cursor:pointer;min-height:26px}
+.bottombar .cell.grey{color:#9aa7b1;cursor:default}
+.bottombar b{color:#2f6fb2;font-weight:400}
+.selpanel{position:absolute;right:190px;top:0;bottom:0;width:300px;background:#dceef8;border-left:1px solid #b9d2e2;z-index:5;display:none;flex-direction:column}
+.selpanel.open{display:flex}
+.selhead{background:#2f6fb2;color:#fff;padding:5px 10px;font-size:12.5px}
+.selacts{text-align:right;padding:6px 12px;line-height:1.9;font-size:12.5px}
+.selacts div{cursor:pointer}.selacts div:hover{text-decoration:underline}
+.selbody{flex:1;overflow:auto}
+.selrow{padding:2px 10px;font-size:12.5px;cursor:pointer}
+.selrow.sel{background:#f2c14e}.selrow:hover{background:#f7d98a}
+@media(max-width:900px){.vch-wrap{grid-template-columns:1fr}.vch-side{display:none}.selpanel{right:0}}
+@media print{.vch-side,.bottombar,.selpanel{display:none!important}.vch-wrap{display:block}}
+`;document.head.appendChild(st);
+
+const INV=["Sales","Purchase","Credit Note","Debit Note"];
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(iso){if(!iso)return"";const p=iso.split("-");return (+p[2])+"-"+MON[+p[1]-1]+"-"+p[0].slice(2)}
+function parseDate(s){s=(s||"").trim();let m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return y+"-"+String(+m[2]).padStart(2,"0")+"-"+String(+m[1]).padStart(2,"0")}
+ m=s.match(/^(\d{1,2})[- ]([A-Za-z]{3})[- ](\d{2,4})$/);
+ if(m){const mi=MON.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());let y=+m[3];if(y<100)y+=2000;
+  if(mi>=0)return y+"-"+String(mi+1).padStart(2,"0")+"-"+String(+m[1]).padStart(2,"0")}
+ return null}
+function nextNo(type){let mx=0;for(const v of S.vouchers)if(v.type===type){const n=parseInt(v.number,10);if(n>mx)mx=n}return String(mx+1)}
+function balLine(name){if(name&&S.ledgers[name]){const b=ledgerBalanceNow(name);
+  return `<div class="curbal">Current balance <span style="margin-left:74px">: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</span></div>`}
+ return `<div class="curbal">Current balance <span style="margin-left:74px">:</span></div>`}
+function pick(target,value,kind){return `<input class="inp vf-field vf-pick" data-target="${target}" data-kind="${kind||"ledger"}"
+ value="${esc(value||"")}" autocomplete="off" onfocus="vfPick(this)" oninput="vfDirty();vfPick(this)"
+ onkeydown="vfFieldKey(event,this)" onchange="vfSetPick('${target}',this.value)">`}
+function amt(target,value,extra){return `<input class="inp vf-field r-inp" data-amt="${target}" type="number" step="any"
+ value="${value===0?"0":(value||"")}" ${extra||""} onkeydown="vfFieldKey(event,this)">`}
+
+vfSidebar=function(){const cur=vf.type;
+ const it=(k,l,fn,o={})=>`<div class="fbtn${o.grey?" grey":""}${o.on?" on":""}" ${o.grey?"":`onclick="${fn}"`}><span class="key">${k}</span>: ${l}</div>`;
+ return `<aside class="vch-side">
+ ${it("F2","Date","periodModal()")}${it("F3","Company","companyModal()")}
+ <div class="gap"></div>
+ ${it("F4","Contra","voucherForm('Contra')",{grey:cur==="Contra"})}
+ ${it("F5","Payment","voucherForm('Payment')",{grey:cur==="Payment"})}
+ ${it("F6","Receipt","voucherForm('Receipt')",{grey:cur==="Receipt"})}
+ ${it("F7","Journal","voucherForm('Journal')",{grey:cur==="Journal"})}
+ ${it("F8","Sales","voucherForm('Sales')",{grey:cur==="Sales"})}
+ ${it("F9","Purchase","voucherForm('Purchase')",{grey:cur==="Purchase"})}
+ ${it("F10","Other Vouchers","voucherTypePopup()")}
+ <div class="gap"></div>
+ ${it("E","Autofill","vfAutofill()")}${it("H","Change Mode","vfModePopup()")}
+ ${it("I","More Details","vfMoreDetails()")}${it("Q","Related Reports","vfRelatedReports()")}
+ <div class="gap"></div>
+ ${it("L","Optional","vfToggleOptional()",{on:vf.optional})}
+ ${it("T","Post-Dated","vfTogglePostDated()",{on:!!vf.postDated})}
+ <div class="gap"></div>
+ ${it("U","Unused Vch No.","vfUnusedNumbers()")}
+ <div class="sp"></div>
+ ${it("F12","Configure","vfConfigure()")}
+ <div id="selPanel" class="selpanel"></div></aside>`};
+
+vfBottomBar=function(){const cell=(k,l,fn,grey)=>`<div class="cell${grey?" grey":""}" ${grey?"":`onclick="${fn}"`}><b>${k}</b>: ${l}</div>`;
+ return `<div class="bottombar">${cell("Q","Quit","vfQuit()")}<div class="cell"></div><div class="cell"></div>
+ ${cell("A","Accept","vfAccept()")}<div class="cell"></div><div class="cell"></div>
+ ${cell("D","Delete","vfDelete()",!vf.id)}${cell("X","Cancel Vch","vfCancelVoucher()",!vf.id)}
+ <div class="cell"></div><div class="cell"></div></div>`};
+
+renderVoucherForm=function(){if(!vf)return;
+ const c=vfCalc(),cfg=vfCfg(),isInv=INV.includes(vf.type);
+ const single=["Contra","Payment","Receipt"].includes(vf.type)&&vf.mode==="single";
+ stripTitle(vf.id?"Accounting Voucher Alteration":"Accounting Voucher Creation",company);
+ let head="",body="",total="";
+ if(isInv){
+  head=`<div class="vch-row"><span class="vch-lbl">Party A/c name</span><span class="vch-colon">:</span>
+   <span>${pick("party",vf.party)}</span></div>${balLine(vf.party)}`;
+  if(vf.type==="Purchase"||vf.type==="Debit Note")
+   head+=`<div class="vch-row"><span class="vch-lbl">Supplier Invoice No.</span><span class="vch-colon">:</span>
+    <input class="inp vf-field" style="width:200px" value="${esc(vf.supplierInvNo||"")}"
+     onchange="vf.supplierInvNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)">
+    <span class="vch-lbl" style="width:70px;margin-left:30px">Date</span><span class="vch-colon">:</span>
+    <input class="inp vf-field" style="width:110px" value="${vf.supplierInvDate?fmtDate(vf.supplierInvDate):""}"
+     onchange="vf.supplierInvDate=vfParseDate(this.value)||'';vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`;
+ }
+ if(vf.mode==="item"&&isInv){
+  const lbl=(vf.type==="Sales"||vf.type==="Credit Note")?"Sales ledger":"Purchase ledger";
+  head+=`<div class="vch-row"><span class="vch-lbl">${lbl}</span><span class="vch-colon">:</span>
+   <span>${pick("accountLedger",vf.accountLedger)}</span></div>`;
+  const disc=cfg.discCol!==false;
+  body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Quantity</th>
+   <th class="r">Rate</th><th>per</th>${disc?'<th class="r">Disc. %</th>':""}<th class="r">Amount</th></tr></thead><tbody>
+  ${vf.items.map((i,ix)=>{const a=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);
+   return `<tr><td>${pick("item-"+ix,i.item,"item")}${i.item?`<div class="onh">${fmt(stockOnHand(i.item))} ${esc((S.stock[i.item]||{}).unit||"")}</div>`:""}</td>
+   <td class="r">${amt("qty-"+ix,i.qty)}</td><td class="r">${amt("rate-"+ix,i.rate)}</td>
+   <td>${esc((S.stock[i.item]||{}).unit||"")}</td>
+   ${disc?`<td class="r">${amt("disc-"+ix,i.disc)}</td>`:""}
+   <td class="r">${a?fmt(a):""}</td></tr>`}).join("")}
+  ${vf.addLines.map((a,ix)=>`<tr><td>${pick("add-"+ix,a.ledger)}</td><td></td>
+   <td class="r">${amt("addpct-"+ix,a.percent)}</td><td>${a.percent?"%":""}</td>${disc?"<td></td>":""}
+   <td class="r">${amt("addamt-"+ix,a.percent?Math.round(a._amt*100)/100:a.amount)}</td></tr>`).join("")}
+  </tbody></table>`;
+  total=fmt(c.total);
+ }else if(vf.mode==="accounting"&&isInv){
+  body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th></tr></thead><tbody>
+  ${vf.parts.map((p,ix)=>`<tr><td>${pick("part-"+ix,p.ledger)}</td>
+   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`).join("")}</tbody></table>`;
+  total=fmt(c.partsTotal);
+ }else if(single){
+  const accName=vf.type==="Contra"?vf.toAcc:vf.accountLedger;
+  const accTarget=vf.type==="Contra"?"toAcc":"accountLedger";
+  head=`<div class="vch-row"><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
+   <span>${pick(accTarget,accName)}</span></div>${balLine(accName)}`;
+  if(vf.type==="Contra"&&(!vf.parts.length||!vf.parts[0].ledger))
+   vf.parts=[{ledger:vf.fromAcc||"",amount:(vf.parts[0]||{}).amount||""}];
+  body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th></tr></thead><tbody>
+  ${vf.parts.map((p,ix)=>`<tr><td>${pick("part-"+ix,p.ledger)}</td>
+   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`).join("")}</tbody></table>`;
+  total=fmt(c.partsTotal);
+ }else{ /* Journal / Double Entry / As Voucher : By-To Particulars Debit Credit */
+  body=`<table class="vch-tbl"><thead><tr><th colspan="2">Particulars</th>
+   <th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
+  ${vf.lines.map((l,ix)=>{const dc=l.dc||((+l.cr||0)>0?"By":"To");l.dc=dc;
+   return `<tr><td class="dc"><span style="cursor:pointer" onclick="vfToggleDC(${ix})">${dc}</span></td>
+   <td>${pick("line-"+ix,l.ledger)}</td>
+   <td class="r">${amt("dr-"+ix,l.dr)}</td><td class="r">${amt("cr-"+ix,l.cr)}</td></tr>`}).join("")}
+  </tbody></table>`;
+  total=fmt(Math.max(c.dr,c.cr));
+ }
+ const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+ const d=new Date((vf.date||curDate())+"T00:00:00");
+ $("main").innerHTML=`<div class="vch-wrap"><div class="vch-main bg-${vf.type.replace(/ /g,"")}${sapVchConfig().stripeView?" stripe":""}">
+ <div class="vch-typeline"><div class="vch-typebar">${esc(vf.type)}${vf.optional?" (Optional)":""}${vf.postDated?" (Post-Dated)":""}${vf.cancelled?" (Cancelled)":""}</div>
+  <span class="vch-nono">No. <input value="${esc(vf.number||"")}" onchange="vf.number=this.value;vfDirty()"></span>
+  <div class="vch-datebox"><input value="${fmtDate(vf.date)}" onchange="vfSetDate(this.value)"><div>${days[d.getDay()]}</div></div></div>
+ <div class="vch-body">${head}${body}
+  <div class="vch-foot"><label class="vch-narr"><span>Narration:</span>
+   <textarea class="vf-field" data-narr="1" rows="2" onkeydown="vfFieldKey(event,this)"
+    onchange="vf.narration=this.value;vfDirty()">${esc(vf.narration||"")}</textarea></label>
+   <div class="vch-total">${total}</div></div>
+ </div>${vfBottomBar()}</div>${vfSidebar()}</div>`;
+ if(vfPickState)vfPickRender()};
+window.vfParseDate=parseDate;
+window.vfSetDate=function(s){const p=parseDate(s);if(p){vf.date=p;vfDirty()}renderVoucherForm();
+ const el=document.querySelector(".vf-field");if(el)el.focus()};
+
+/* Enter flow: field -> next; blank Particulars/Item -> (bill-wise) -> Narration;
+   last Amount -> new line; Narration Enter -> Accept? */
+function commitAmt(el){const t=el.dataset.amt;if(!t)return;const v=el.value;vfDirty();
+ const p=t.split("-"),ix=+p[1];
+ if(p[0]==="qty")vf.items[ix].qty=v;else if(p[0]==="rate")vf.items[ix].rate=v;
+ else if(p[0]==="disc")vf.items[ix].disc=v;
+ else if(p[0]==="addpct"){vf.addLines[ix].percent=v}
+ else if(p[0]==="addamt"){vf.addLines[ix].amount=v;vf.addLines[ix].percent=""}
+ else if(p[0]==="partamt"){vf.parts[ix].amount=v;
+   if(vf.type==="Contra"&&vf.mode==="single")vf.fromAcc=vf.parts[0].ledger}
+ else if(p[0]==="dr"){vf.lines[ix].dr=v;if(v){vf.lines[ix].cr="";vf.lines[ix].dc="To"}}
+ else if(p[0]==="cr"){vf.lines[ix].cr=v;if(v){vf.lines[ix].dr="";vf.lines[ix].dc="By"}}}
+function focusField(sel){setTimeout(()=>{const el=document.querySelector(sel);
+ if(el){el.focus();el.select&&el.select()}},30)}
+function focusNarr(){focusField("[data-narr]")}
+function maybeBill(){const f=sapFeatures();
+ if(f.billWise&&INV.includes(vf.type)&&vf.party&&!/^(cash|bank)/i.test(vf.party)&&!vf._billDone&&vfGrandTotal()>0){
+  vf._billDone=true;vfBillPopup();return true}return false}
+vfFieldKey=function(e,el){
+ if(vfPickState&&el.dataset&&el.dataset.target===vfPickState.target){
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
+   const n=(vfPickState.list||[]).length;
+   if(n){vfPickState.sel=(vfPickState.sel+(e.key==="ArrowDown"?1:-1)+n)%n;vfPickRender()}return}
+  if(e.key==="Enter"){e.preventDefault();
+   const list=vfPickState.list||[];
+   if(list.length&&el.value.trim()){vfPickChoose(vfPickState.sel);return}
+   if(!el.value.trim()){ /* blank line: end of particulars */
+     vfSetPick(el.dataset.target,"");vfPickState=null;
+     if(/^(part|item|add|line)-/.test(el.dataset.target)){
+       if(!maybeBill())focusNarr();return}}
+   vfSetPick(el.dataset.target,el.value);vfPickState=null;renderVoucherForm();
+   focusField(`[data-target="${el.dataset.target}"]`);return}}
+ if(e.key!=="Enter")return;
+ e.preventDefault();
+ if(el.dataset&&el.dataset.narr){vf.narration=el.value;vfDirty();vfAccept();return}
+ if(el.dataset&&el.dataset.amt){
+  const t=el.dataset.amt;commitAmt(el);
+  const p=t.split("-"),ix=+p[1];
+  const lastAmt=(p[0]==="partamt"&&ix===vf.parts.length-1)||
+    ((p[0]==="disc"||p[0]==="rate")&&ix===vf.items.length-1&&!vf.addLines.length)||
+    (p[0]==="addamt"&&ix===vf.addLines.length-1)||
+    ((p[0]==="dr"||p[0]==="cr")&&ix===vf.lines.length-1);
+  if(lastAmt){
+   if(p[0]==="partamt")vf.parts.push({ledger:"",amount:""});
+   else if(p[0]==="disc"||p[0]==="rate")vf.items.push({item:"",qty:"",rate:"",disc:""});
+   else if(p[0]==="addamt")vf.addLines.push({ledger:"",amount:"",percent:""});
+   else vf.lines.push({ledger:"",dr:"",cr:"",dc:vf.lines[ix].dc==="By"?"To":"By"});
+   renderVoucherForm();
+   const nt=p[0]==="partamt"?`part-${ix+1}`:(p[0]==="addamt"?`add-${ix+1}`:
+     (p[0]==="dr"||p[0]==="cr")?`line-${ix+1}`:`item-${ix+1}`);
+   focusField(`[data-target="${nt}"]`);return}
+  renderVoucherForm();focusField(`[data-amt="${t}"]`);
+  /* move to next field after re-render */
+  setTimeout(()=>{const els=[...document.querySelectorAll(".vf-field")];
+   const cur=els.findIndex(x=>x.dataset&&x.dataset.amt===t);
+   const nxt=els[cur+1];if(nxt){nxt.focus();nxt.select&&nxt.select()}},40);return}
+ if(el.dataset&&el.dataset.target)vfSetPick(el.dataset.target,el.value);
+ vfPickState=null;
+ const els=[...document.querySelectorAll(".vf-field")];const ix=els.indexOf(el);
+ if(ix>=0&&ix<els.length-1){els[ix+1].focus();els[ix+1].select&&els[ix+1].select()}
+ else vfAccept()};
+
+/* List panel: Prime order, starts-with first */
+vfPickList=function(){const q=(vfPickState.q||"").trim().toLowerCase();
+ const names=vfPickState.kind==="item"?stockItemNames():Object.keys(S.ledgers).sort();
+ if(!q)return names.slice(0,200);
+ const sw=names.filter(n=>n.toLowerCase().startsWith(q));
+ const inc=names.filter(n=>!n.toLowerCase().startsWith(q)&&n.toLowerCase().includes(q));
+ return sw.concat(inc).slice(0,200)};
+vfPickRender=function(){const p=$("selPanel");if(!p||!vfPickState){if(p)p.classList.remove("open");return}
+ let list=vfPickList();if(!vfPickState.showAll)list=list.slice(0,60);
+ vfPickState.list=list;p.classList.add("open");
+ p.innerHTML=`<div class="selhead">${vfPickState.kind==="item"?"List of Stock Items":"List of Ledger Accounts"}</div>
+ <div class="selacts"><div onmousedown="event.preventDefault();vfCreateMaster()">Create</div>
+ <div onmousedown="event.preventDefault();vfPickState.showAll=true;vfPickRender()">Show More</div></div>
+ <div class="selbody">${list.map((n,i)=>`<div class="selrow ${i===vfPickState.sel?"sel":""}"
+   onmousedown="event.preventDefault();vfPickChoose(${i})">${esc(n)}</div>`).join("")
+  ||'<div class="selrow">No match</div>'}</div>`;
+ const sel=p.querySelector(".selrow.sel");if(sel)sel.scrollIntoView({block:"nearest"})};
+
+/* Change Mode: centre list like Prime */
+vfModePopup=function(){const modes=VCH_MODES[vf.type]||[];
+ stripTitle("Change Mode",company);
+ openModal(`<div class="prime" style="width:min(340px,94%)">
+ <h2 style="text-align:center;border:0">Change Voucher Mode</h2>
+ <div style="border:1px solid #b9c6cc;padding:3px 8px;font-weight:700">${esc(vfModeLabel())}</div>
+ <div class="selhead" style="margin-top:2px">List of Modes/Usages</div>
+ <div style="background:#dceef8;padding:6px 0">
+ ${modes.map(m=>`<div class="vtrow${vf.mode===m[0]?" sel":""}" onclick="vfSetMode('${m[0]}')"><span>${m[1]}</span></div>`).join("")}
+ </div></div>`)};
+
+/* Bill-wise Details: Prime table, Enter adds row, Accept -> Narration */
+vfBillPopup=function(){if(!vf.bills.length)
+  vf.bills=[{type:"New Ref",name:vf.number||"",due:"",days:"",amount:vfGrandTotal()||""}];
+ stripTitle("Bill-wise Details",company);
+ openModal(`<div class="prime" style="width:min(760px,96%)">
+ <h2>Bill-wise Details</h2>
+ <div class="ynrow"><span>Party A/c name</span><span>: <b>${esc(vf.party||"")}</b></span></div>
+ <table class="vch-tbl"><thead><tr><th>Type of Ref</th><th>Name</th><th>Due Date, or Credit Days</th>
+ <th class="r">Amount</th></tr></thead><tbody>
+ ${vf.bills.map((b,i)=>`<tr>
+  <td><select class="inp billf" onchange="vf.bills[${i}].type=this.value">
+   ${["New Ref","Agst Ref","Advance","On Account"].map(t=>`<option ${b.type===t?"selected":""}>${t}</option>`).join("")}</select></td>
+  <td><input class="inp billf" value="${esc(b.name||"")}" onchange="vf.bills[${i}].name=this.value"></td>
+  <td><input class="inp billf" style="width:130px" value="${b.due?fmtDate(b.due):(b.days||"")}"
+   onchange="vfBillDue(${i},this.value)"></td>
+  <td class="r"><input class="inp billf r-inp" type="number" step="any" value="${b.amount}"
+   onchange="vf.bills[${i}].amount=this.value" onkeydown="vfBillKey(event,${i})"></td></tr>`).join("")}
+ </tbody><tfoot><tr><th colspan="3"></th><th class="r" style="border-top:1px solid #667;border-bottom:3px double #667">
+ ${fmt(vf.bills.reduce((s,b)=>s+(+b.amount||0),0))}</th></tr></tfoot></table>
+ ${popBar([["Q","Quit","closeModal();renderVoucherForm()"],
+           ["A","Accept","vfDirty();closeModal();renderVoucherForm();setTimeout(()=>{const n=document.querySelector('[data-narr]');if(n)n.focus()},40)"]])}
+ </div>`)};
+window.vfBillDue=function(i,v){v=(v||"").trim();
+ if(/^\d+$/.test(v)){vf.bills[i].days=v;const d=new Date(vf.date+"T00:00:00");
+  d.setDate(d.getDate()+(+v));vf.bills[i].due=d.toISOString().slice(0,10)}
+ else{vf.bills[i].due=parseDate(v)||"";vf.bills[i].days=""}};
+window.vfBillKey=function(e,i){if(e.key!=="Enter")return;e.preventDefault();
+ vf.bills[i].amount=e.target.value;
+ if(i===vf.bills.length-1&&+e.target.value){vf.bills.push({type:"New Ref",name:"",due:"",days:"",amount:""});vfBillPopup()}
+ else{vfDirty();closeModal();renderVoucherForm();focusNarr()}};
+
+/* Accept? small centre box, Y / Enter = Yes, N / Esc = No */
+vfAccept=function(){const{entries}=vfBuildEntries();
+ const dr=entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
+ openModal(`<div class="prime" style="width:min(300px,92%);text-align:center">
+ <h2 style="border:0">Accept?</h2>
+ <p class="row" style="justify-content:center">
+ <button class="btn" id="vfYes" onclick="closeModal();saveVoucher()">Yes</button>
+ <button class="btn2" onclick="closeModal()">No</button></p></div>`);
+ setTimeout(()=>{const b=$("vfYes");if(b)b.focus()},50)};
+
+/* New voucher: next No. shown, cursor on Party/Account, bill-wise re-armed */
+const _vf26=voucherForm;
+voucherForm=function(type,id){_vf26(type,id);if(!vf)return;
+ if(!id&&!vf.number)vf.number=nextNo(vf.type);
+ vf._billDone=false;
+ if(vf.type==="Contra"&&vf.mode==="single"&&!id){vf.toAcc="";vf.fromAcc="";vf.parts=[{ledger:"",amount:""}]}
+ renderVoucherForm();
+ setTimeout(()=>{const el=document.querySelector(".vch-body .vf-field");
+  if(el){el.focus();el.select&&el.select()}},60)};
 })();
 </script>
 
