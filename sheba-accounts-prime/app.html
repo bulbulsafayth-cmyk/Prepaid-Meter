@@ -2329,7 +2329,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.13";
+const APP_VERSION="2.8.14";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3789,9 +3789,11 @@ renderVoucherForm=function(){if(!vf)return;
  }else if(single){
   const accName=vf.type==="Contra"?vf.toAcc:vf.accountLedger;
   const accTarget=vf.type==="Contra"?"toAcc":"accountLedger";
-  head=(vf.type==="Contra"?`<div class="vch-row" style="justify-content:center"><span>Voucher class: <b>Not Applicable</b></span></div>`:"")
-  +`<div class="vch-row"><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
+  /* Receipt (Afia): Particulars on top, Account below — she works fast this way.
+     Payment/Contra keep Account first. */
+  const accRow=`<div class="vch-row"${vf.type==="Receipt"?' style="margin-top:10px"':""}><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
    <span>${pick(accTarget,accName)}</span></div>${balLine(accName,["Payment","Contra","Receipt"].includes(vf.type)?"Cur Bal":undefined)}`;
+  head=vf.type==="Receipt"?"":(vf.type==="Contra"?`<div class="vch-row" style="justify-content:center"><span>Voucher class: <b>Not Applicable</b></span></div>`:"")+accRow;
   if(vf.type==="Contra"&&!vf.parts.length)
    vf.parts=[{ledger:"",amount:""}];
   if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
@@ -3800,7 +3802,7 @@ renderVoucherForm=function(){if(!vf)return;
      return `<div class="curbal">Cur Bal: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</div>`})():"";
    if(!p.ledger)return `<tr><td>${pick("part-"+ix,p.ledger,"ledger","Particulars")}</td><td></td></tr>`;
    return `<tr><td>${pick("part-"+ix,p.ledger)}${cb}</td>
-   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`}).join("")}</tbody></table>`+(vf.type==="Receipt"&&(vfCfg().receiptExtra||vf.agstRef||vf.nameOnReceipt)?`
+   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`}).join("")}</tbody></table>`+(vf.type==="Receipt"?accRow:"")+(vf.type==="Receipt"&&(vfCfg().receiptExtra||vf.agstRef||vf.nameOnReceipt)?`
   <div class="vch-row" style="margin-top:10px"><span class="vch-lbl">Agst Ref</span><span class="vch-colon">:</span>
    <input class="inp vf-field" data-agst-ref="1" style="width:260px" value="${esc(vf.agstRef||"")}"
     onchange="vf.agstRef=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>
@@ -4276,7 +4278,9 @@ vfFieldKey=function(e,el){
   renderVoucherForm();const a=vf.addLines.findIndex(x=>!x.ledger);
   focusSel(a>=0?`[data-target="add-${a}"]`:"[data-narr]");return}
  if(target&&/^(part|item|add|line)-/.test(target)&&!el.value.trim()){
-  renderVoucherForm();focusSel("[data-narr]");return}
+  renderVoucherForm();
+  focusSel(vf.type==="Receipt"&&vf.mode==="single"&&/^part-/.test(target)
+   ?'[data-target="accountLedger"]':"[data-narr]");return}
  const amt=el.dataset&&el.dataset.amt;
  if(amt){const q=amt.split("-"),ix=+q[1];
   let added=false;
@@ -4445,14 +4449,21 @@ function logicalNext(target){
  if(/^line-(\d+)$/.test(target))return `[data-amt="dr-${target.slice(5)}"]`;
  if(target==="party")return document.querySelector('[data-target="accountLedger"]')
    ?'[data-target="accountLedger"]':'[data-target="part-0"]';
- if(target==="accountLedger")return document.querySelector('[data-target="item-0"]')
-   ?'[data-target="item-0"]':'[data-target="part-0"]';
+ if(target==="accountLedger"){
+  if(vf.type==="Receipt"&&vf.mode==="single")return "[data-narr]";
+  return document.querySelector('[data-target="item-0"]')
+   ?'[data-target="item-0"]':'[data-target="part-0"]'}
  return null}
 function focusSel2(sel){if(!sel)return;setTimeout(()=>{const el=document.querySelector(sel);
  if(el){el.focus();el.select&&el.select()}},40)}
 /* Enter on a pick field: resolve partial (or arrow-selected row); no match = stay */
 const _fieldKey=vfFieldKey;
 vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&el.dataset&&el.dataset.target&&!el.value.trim()
+    &&pickKind(el.dataset.target)==="cashbank"){
+  e.preventDefault();
+  alert("Account must be Cash or Bank. Please select Cash or a Bank ledger.");
+  el.focus();vfPick(el);return}
  if(e.key==="Enter"&&el.dataset&&el.dataset.target&&el.value.trim()){
   const target=el.dataset.target,kind=pickKind(target);
   const typed=el.value.trim();
@@ -4755,7 +4766,7 @@ voucherForm=function(type,id){_formR(type,id);if(!vf)return;
   vf._billDone=true;vf._bankDone=true;
   renderVoucherForm();
   setTimeout(()=>{const el=document.querySelector(
-    `[data-target="${type==="Contra"?"toAcc":"accountLedger"}"]`);
+    `[data-target="${type==="Contra"?"toAcc":type==="Receipt"?"part-0":"accountLedger"}"]`);
    if(el){el.focus();el.select&&el.select()}},60);
  }};
 /* List panel: blank field in Single Entry keeps panel closed; typing opens it */
