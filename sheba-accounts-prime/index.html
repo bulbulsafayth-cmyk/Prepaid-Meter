@@ -340,6 +340,9 @@ const GW_ITEMS=[
  {label:"Day Boo<b>K</b>",fn:"go('daybook')",hk:"D-D"},
  {sec:"UTILITIES"},
  {label:"Ba<b>N</b>king",fn:"go('bankrec')"},
+ {label:"Utilities",fn:"go('utilities')"},
+ {label:"Delete All Vouchers",fn:"go('utilities')"},
+ {label:"Demo Data / Clear Data",fn:"go('utilities')"},
  {sec:"REPORTS"},
  {label:"<b>B</b>alance Sheet",fn:"go('bs')",hk:"D-B"},
  {label:"<b>P</b>rofit &amp; Loss A/c",fn:"go('pl')",hk:"D-P"},
@@ -1507,8 +1510,15 @@ function importChunk(c,total,existing){
  master("GODOWN",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(name)S.godowns[name]={name,parent:tag(c,"PARENT")}});
  master("UNIT",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(name)S.units[name]={name}})}
 /* ---------- utilities: backup, export, demo ---------- */
-function viewUtilities(){$("main").innerHTML=head("Utilities","Backup, restore and demo data for "+company)+`
+function viewUtilities(){$("main").innerHTML=head("Utilities","Banking, delete vouchers, backup, restore and demo data for "+company)+`
  <div class="grid">
+ <div class="card"><h2>Banking</h2><p class="muted">Bank statement import, auto-reconciliation and cheque register.</p>
+ <button class="btn" onclick="go('bankrec')">Open Banking</button></div>
+ <div class="card"><h2>Delete Vouchers</h2><p class="muted">Delete all vouchers of ${esc(company)} only. Ledgers, groups, stock items and company settings will stay. Take a Backup first.</p>
+ <button class="btn-danger" onclick="deleteAllVouchers()">Delete All Vouchers</button></div>
+ <div class="card"><h2>Demo Data / Clear Data</h2><p class="muted">Try the software with sample data, or clear all data of ${esc(company)}.</p>
+ <p class="row"><button class="btn2" onclick="loadDemo()">Load Demo</button>
+ <button class="btn-danger" onclick="clearData()">Clear All Data</button></p></div>
  <div class="card"><h2>Backup</h2><p class="muted">Download full company data as one JSON file. Keep it safe.</p>
  <button class="btn" onclick="backupJSON()">Download Backup</button></div>
  <div class="card"><h2>Restore</h2><p class="muted">Restore replaces current ${esc(company)} data with the backup file.</p>
@@ -1524,11 +1534,6 @@ function viewUtilities(){$("main").innerHTML=head("Utilities","Backup, restore a
  <button class="btn2" onclick="invoiceSettingsModal()">Open Templates</button></div>
  <div class="card"><h2>All Features</h2><p class="muted">Cost centres, budgets, orders, batches, users and more.</p>
  <button class="btn2" onclick="featuresMenu()">Open Feature List</button></div>
- <div class="card"><h2>Delete Vouchers</h2><p class="muted">Delete all vouchers of ${esc(company)} only. Ledgers, groups, stock items and company settings will stay.</p>
- <button class="btn-danger" onclick="deleteAllVouchers()">Delete All Vouchers</button></div>
- <div class="card"><h2>Demo Data</h2><p class="muted">Try the software with sample data before importing real data.</p>
- <p class="row"><button class="btn2" onclick="loadDemo()">Load Demo</button>
- <button class="btn-danger" onclick="clearData()">Clear All Data</button></p></div>
  </div>`}
 function download(name,content,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
@@ -2134,7 +2139,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.7";
+const APP_VERSION="2.7.8";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
