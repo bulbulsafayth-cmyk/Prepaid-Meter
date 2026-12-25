@@ -1877,7 +1877,7 @@ function printInvoice(id){ensureSettings();const v=findVoucher(id);if(!v)return;
  <p style="margin-top:56px" class="muted">Authorised Signature ______________________</p></div>`}
 /* ---------- Banking: statement import + auto-reconciliation ---------- */
 function bankLedgers(){return Object.keys(S.ledgers).filter(n=>{const c=groupChain(S.ledgers[n].parent);
- return chainHas(c,"Bank Accounts")||chainHas(c,"Cash-in-Hand")})}
+ return chainHas(c,"Bank Accounts")||chainHas(c,"Cash-in-Hand")||chainHas(c,"Bank OD A/c")})}
 function parseBankDate(s){s=String(s||"").trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
  if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
  m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
@@ -2445,7 +2445,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.24";
+const APP_VERSION="2.8.26";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3906,11 +3906,12 @@ renderVoucherForm=function(){if(!vf)return;
  }else if(single){
   const accName=vf.type==="Contra"?vf.toAcc:vf.accountLedger;
   const accTarget=vf.type==="Contra"?"toAcc":"accountLedger";
-  /* Receipt (Afia): Particulars on top, Account below — she works fast this way.
-     Payment/Contra keep Account first. */
-  const accRow=`<div class="vch-row"${vf.type==="Receipt"?' style="margin-top:10px"':""}><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
+  /* Receipt + Payment (Afia): Particulars on top, Account below — she
+     works fast this way. Contra keeps Account first. */
+  const partFirst=["Receipt","Payment"].includes(vf.type);
+  const accRow=`<div class="vch-row"${partFirst?' style="margin-top:10px"':""}><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
    <span>${pick(accTarget,accName)}</span></div>${balLine(accName,["Payment","Contra","Receipt"].includes(vf.type)?"Cur Bal":undefined)}`;
-  head=vf.type==="Receipt"?"":accRow;
+  head=partFirst?"":accRow;
   if(vf.type==="Contra"&&!vf.parts.length)
    vf.parts=[{ledger:"",amount:""}];
   if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
@@ -3919,7 +3920,7 @@ renderVoucherForm=function(){if(!vf)return;
      return `<div class="curbal">Cur Bal: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</div>`})():"";
    if(!p.ledger)return `<tr><td>${pick("part-"+ix,p.ledger,"ledger","Particulars")}</td><td></td></tr>`;
    return `<tr><td>${pick("part-"+ix,p.ledger)}${cb}</td>
-   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`}).join("")}</tbody></table>`+(vf.type==="Receipt"?accRow:"")+(vf.type==="Receipt"&&(vfCfg().receiptExtra||vf.agstRef||vf.nameOnReceipt)?`
+   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`}).join("")}</tbody></table>`+(partFirst?accRow:"")+(vf.type==="Receipt"&&(vfCfg().receiptExtra||vf.agstRef||vf.nameOnReceipt)?`
   <div class="vch-row" style="margin-top:10px"><span class="vch-lbl">Agst Ref</span><span class="vch-colon">:</span>
    <input class="inp vf-field" data-agst-ref="1" style="width:260px" value="${esc(vf.agstRef||"")}"
     onchange="vf.agstRef=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>
@@ -4263,6 +4264,8 @@ function escBeep(){const now=Date.now();if(now-last<180)return;last=now;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat)escBeep()},true);
 window.escBeep=escBeep;})();
 </script>
+
+
 </body></html>
 <script>
 /* ===== v2.8 Simple ERP9-style voucher entry (Afia) =====
@@ -4567,7 +4570,7 @@ function logicalNext(target){
  if(target==="party")return document.querySelector('[data-target="accountLedger"]')
    ?'[data-target="accountLedger"]':'[data-target="part-0"]';
  if(target==="accountLedger"){
-  if(vf.type==="Receipt"&&vf.mode==="single")return "[data-narr]";
+  if(["Receipt","Payment"].includes(vf.type)&&vf.mode==="single")return "[data-narr]";
   return document.querySelector('[data-target="item-0"]')
    ?'[data-target="item-0"]':'[data-target="part-0"]'}
  return null}
@@ -4883,7 +4886,7 @@ voucherForm=function(type,id){_formR(type,id);if(!vf)return;
   vf._billDone=true;vf._bankDone=true;
   renderVoucherForm();
   setTimeout(()=>{const el=document.querySelector(
-    `[data-target="${type==="Contra"?"toAcc":type==="Receipt"?"part-0":"accountLedger"}"]`);
+    `[data-target="${type==="Contra"?"toAcc":"part-0"}"]`);
    if(el){el.focus();el.select&&el.select()}},60);
  }};
 /* List panel: blank field in Single Entry keeps panel closed; typing opens it */
@@ -4976,9 +4979,8 @@ voucherForm=function(type,id){_form(type,id);if(!vf||id)return;
  else vf.mode="voucher";
  if(!vf.number)vf.number=nextNo(vf.type);
  renderVoucherForm();
- setTimeout(()=>{const sel=vf.type==="Receipt"?'[data-target="part-0"]'
+ setTimeout(()=>{const sel=["Receipt","Payment"].includes(vf.type)?'[data-target="part-0"]'
    :vf.type==="Contra"?'[data-target="toAcc"]'
-   :vf.type==="Payment"?'[data-target="accountLedger"]'
    :".vch-body .vf-field";
   const el=document.querySelector(sel);
   if(el){el.focus();el.select&&el.select()}},60)};
@@ -5032,7 +5034,7 @@ function rolesInOrder(){
   return vf.lines.map((l,ix)=>l.ledger?"line-"+ix:null).filter(Boolean);
  if(single){
   const parts=vf.parts.map((p,ix)=>p.ledger?"part-"+ix:null).filter(Boolean);
-  return vf.type==="Receipt"?parts.concat(["account"]):["account"].concat(parts)}
+  return ["Receipt","Payment"].includes(vf.type)?parts.concat(["account"]):["account"].concat(parts)}
  if(["Receipt","Journal"].includes(vf.type))
   return vf.lines.map((l,ix)=>l.ledger?"line-"+ix:null).filter(Boolean);
  return []}
@@ -5102,8 +5104,7 @@ const st=document.createElement('style');st.textContent=`
 `;document.head.appendChild(st);
 function firstSel(){
  if(!vf)return null;
- if(vf.type==="Receipt")return '[data-target="part-0"]';
- if(vf.type==="Payment")return '[data-target="accountLedger"]';
+ if(vf.type==="Receipt"||vf.type==="Payment")return '[data-target="part-0"]';
  if(vf.type==="Contra")return '[data-target="toAcc"]';
  return ".vch-body .vf-field"}
 function firstField(){const s=firstSel();return s?document.querySelector(s):null}
@@ -5274,8 +5275,7 @@ const st=document.createElement('style');st.textContent=`
 `;document.head.appendChild(st);
 function firstSel(){
  if(!vf)return null;
- if(vf.type==="Receipt")return '[data-target="part-0"]';
- if(vf.type==="Payment")return '[data-target="accountLedger"]';
+ if(vf.type==="Receipt"||vf.type==="Payment")return '[data-target="part-0"]';
  if(vf.type==="Contra")return '[data-target="toAcc"]';
  if(vf.type==="Journal")return '[data-target="line-0"]';
  return ".vch-body .vf-field"}
@@ -5337,3 +5337,215 @@ ledgerStatement=function(name,from,to){
  _ledgerStatement24(name,from,to);ledgerSide()};
 })();
 </script>
+
+<script>
+/* ===== v2.8.25 Payment = Particulars (Debit) top, Account (Credit) below =====
+   Afia: Payment mane company/supplier ba expense-ke payment — Particulars-e
+   company/expense, niche payment method Cash ba Bank/Cheque. Same habit as
+   Receipt: Particulars first, Amount far right, Account below, Narration.
+   Bank hole optional Cheque No./Date (save block kore na), Cash hole nai.
+   Live Cur Bal: Particulars Dr bare (supplier Cr kome), Cash/Bank kome.
+   Ekta Particulars-i (individually entry), purono multi-line edit thake. */
+(function(){
+function isPay(){return vf&&vf.type==="Payment"&&vf.mode==="single"}
+function isBankAcc(name){
+ if(!name||!S.ledgers[name])return false;
+ const c=groupChain(S.ledgers[name].parent);
+ return !chainHas(c,"Cash-in-Hand")
+  &&(chainHas(c,"Bank Accounts")||chainHas(c,"Bank OD A/c"))}
+function partsTotal(){return (vf.parts||[]).reduce((s,p)=>s+(p.ledger?(+p.amount||0):0),0)}
+function syncCheque(){
+ if(!isPay())return;
+ const no=document.querySelector("[data-cheque-no]");
+ const dt=document.querySelector("[data-cheque-date]");
+ if(isBankAcc(vf.accountLedger)&&(no||dt||(vf.bankAlloc&&vf.bankAlloc.no))){
+  vf.bankAlloc={type:"Cheque",no:no?no.value.trim():((vf.bankAlloc||{}).no||""),
+   date:(dt&&window.vfParseDate?vfParseDate(dt.value):"")||(vf.bankAlloc||{}).date||vf.date,
+   amount:partsTotal(),ledger:vf.accountLedger};
+  if(!vf.bankAlloc.no&&!no)delete vf.bankAlloc;
+ }else if(!isBankAcc(vf.accountLedger))delete vf.bankAlloc}
+window.vfSyncCheque=syncCheque;
+const _render25=renderVoucherForm;
+renderVoucherForm=function(){_render25();if(!isPay())return;
+ /* no trailing blank Particulars row (individually entry, like Receipt) */
+ while(vf.parts.length>1&&!vf.parts[vf.parts.length-1].ledger)vf.parts.pop();
+ if(vf.parts.some(p=>p.ledger))
+  document.querySelectorAll('.vch-tbl [data-target^="part-"]').forEach(el=>{
+   if(!el.value.trim()){const tr=el.closest("tr");if(tr)tr.remove()}});
+ document.querySelectorAll(".vch-tbl th").forEach(el=>{
+  if(el.textContent.trim()==="Particulars")el.textContent="Particulars (Debit)"});
+ document.querySelectorAll(".vch-body .vch-lbl").forEach(el=>{
+  if(el.textContent.trim()==="Account")el.textContent="Account (Credit)"});
+ const part0=document.querySelector('[data-target="part-0"]');
+ if(part0&&!part0.value)part0.placeholder="Company / Expense";
+ const body=document.querySelector(".vch-body");
+ if(body&&!body.querySelector(".payment-note")){
+  const d=document.createElement("div");d.className="payment-note";
+  d.style.cssText="color:#5b6b76;font-size:12.5px;margin:2px 0 6px";
+  d.textContent="Payment — Particulars (Debit) is the company / expense, paid from Account (Credit): Cash / Bank.";
+  body.insertBefore(d,body.firstChild)}
+ /* optional Cheque No./Date when paying from Bank */
+ if(isBankAcc(vf.accountLedger)&&body&&!body.querySelector("[data-cheque-no]")){
+  const a=vf.bankAlloc||{};
+  const row=document.createElement("div");row.className="vch-row";
+  row.style.marginTop="6px";
+  row.innerHTML=`<span class="vch-lbl">Cheque No.</span><span class="vch-colon">:</span>
+   <input class="inp vf-field" data-cheque-no="1" style="width:200px" value="${esc(a.no||"")}"
+    oninput="vfSyncCheque();vfDirty()" onkeydown="vfFieldKey(event,this)">
+   <span class="vch-lbl" style="width:90px;margin-left:24px">Cheque Date</span><span class="vch-colon">:</span>
+   <input class="inp vf-field" data-cheque-date="1" style="width:110px" value="${a.date?fmtDateShort(a.date):""}"
+    oninput="vfSyncCheque();vfDirty()" onkeydown="vfFieldKey(event,this)">`;
+  const narr=body.querySelector(".vch-foot");
+  if(narr)body.insertBefore(row,narr);else body.appendChild(row)}
+ if(window.vfUpdateProjBal)vfUpdateProjBal()};
+/* Enter flow: Particulars -> Amount -> Account -> Cheque (bank) -> Narration */
+const _key25=vfFieldKey;
+vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&isPay()&&el.dataset){
+  if(/^partamt-\d+$/.test(el.dataset.amt||"")){
+   e.preventDefault();if(window.vfSyncDom)vfSyncDom();vfPickState=null;
+   renderVoucherForm();
+   setTimeout(()=>{const a=document.querySelector('[data-target="accountLedger"]');
+    if(a){a.focus();a.select&&a.select()}},40);return}
+  if(el.dataset.target==="accountLedger"){
+   e.preventDefault();
+   const typed=el.value.trim();
+   const resolved=typed&&window.vfResolveName?vfResolveName("cashbank",typed):"";
+   if(!resolved){alert("Account must be Cash or Bank. Please select Cash or a Bank ledger.");
+    el.focus();el.select&&el.select();return}
+   vfSetPick("accountLedger",resolved);vfPickState=null;
+   const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
+   if(!isBankAcc(resolved))delete vf.bankAlloc;
+   renderVoucherForm();
+   setTimeout(()=>{const n=document.querySelector(
+     isBankAcc(resolved)?"[data-cheque-no]":"[data-narr]");
+    if(n){n.focus();n.select&&n.select()}},40);return}
+  if(el.dataset.chequeNo){e.preventDefault();syncCheque();
+   const n=document.querySelector("[data-cheque-date]");
+   if(n){n.focus();n.select&&n.select()}return}
+  if(el.dataset.chequeDate){e.preventDefault();syncCheque();
+   const n=document.querySelector("[data-narr]");
+   if(n)n.focus();return}}
+ _key25(e,el)};
+/* edit: load saved cheque details; new: cursor Particulars */
+const _form25=voucherForm;
+voucherForm=function(type,id){_form25(type,id);if(!vf)return;
+ if(id&&vf.type==="Payment"){const v=findVoucher(id);
+  if(v&&v.bankAlloc)vf.bankAlloc=JSON.parse(JSON.stringify(v.bankAlloc));
+  renderVoucherForm()}
+ if(vf.type==="Payment"&&vf.mode==="single"){
+  const mine=vf;
+  [0,60,180,450].forEach(ms=>setTimeout(()=>{
+   if(vf!==mine||view!=="voucher")return;
+   const a=document.activeElement;
+   if(a&&a.closest&&a.closest(".vch-body"))return;
+   const el=document.querySelector('[data-target="part-0"]');
+   if(el){el.focus();el.select&&el.select()}},ms))}};
+/* Accept/Save: cheque fields sync, Account Cash/Bank guard (resolveAllPicks
+   already blocks party in Account via cashbank kind) */
+const _accept25=vfAccept;
+vfAccept=function(){if(isPay()){if(window.vfSyncDom)vfSyncDom();syncCheque()}_accept25()};
+const _save25=saveVoucher;
+saveVoucher=function(){
+ if(!isPay()){_save25();return}
+ syncCheque();
+ const alloc=vf.bankAlloc?JSON.parse(JSON.stringify(vf.bankAlloc)):null;
+ const id=vf.id,before=S.vouchers.length;
+ _save25();
+ /* base save opens a fresh voucher (vf reset), so attach cheque after */
+ const v=id?findVoucher(id):(S.vouchers.length>before?S.vouchers[S.vouchers.length-1]:null);
+ if(v&&v.type==="Payment"){if(alloc)v.bankAlloc=alloc;else delete v.bankAlloc;save()}};
+})();
+</script>
+
+<script>
+/* ===== v2.8.26 Journal adjustment + Purchase supplier/product (Afia) =====
+   Journal: adjustment entry, Dr lines + Cr lines, Debit = Credit,
+   Cash/Bank normally Receipt/Payment/Contra diye (note only, old edit
+   break hobe na). Purchase: Party = supplier (Cr), Purchase ledger (Dr),
+   tarpor Name of Item product lines, stock bare. */
+(function(){
+function isJr(){return vf&&vf.type==="Journal"}
+function isPur(){return vf&&vf.type==="Purchase"&&vf.mode==="item"}
+const _render26=renderVoucherForm;
+renderVoucherForm=function(){_render26();if(!vf)return;
+ const body=document.querySelector(".vch-body");if(!body)return;
+ if(isJr()&&!body.querySelector(".journal-note")){
+  const d=document.createElement("div");d.className="journal-note";
+  d.style.cssText="color:#5b6b76;font-size:12.5px;margin:2px 0 6px";
+  d.textContent="Journal is for adjustment — Debit total must equal Credit total. Cash / Bank use Receipt / Payment / Contra.";
+  body.insertBefore(d,body.firstChild)}
+ if(isPur()){
+  /* Supplier Invoice optional: items-er pore, Party first focus/flow */
+  const sup=body.querySelector("[data-supplier-inv-no]");
+  if(sup){const row=sup.closest(".vch-row"),foot=body.querySelector(".vch-foot");
+   if(row&&foot&&row.compareDocumentPosition(foot)&4)body.insertBefore(row,foot)}}
+ if(isJr())document.querySelectorAll('.vch-tbl [data-target^="line-"]').forEach(el=>{
+  if(!el.value.trim()){const tr=el.closest("tr");
+   if(tr)tr.querySelectorAll("[data-amt]").forEach(a=>a.style.visibility="hidden")}});
+ if(window.vfUpdateProjBal)vfUpdateProjBal()};
+function focusSel26(sel){setTimeout(()=>{const el=document.querySelector(sel);
+ if(el){el.focus();el.select&&el.select()}},40)}
+const _key26=vfFieldKey;
+vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&el.dataset){
+  /* Journal line Enter: resolve, then Debit or Credit box —
+     Debit pending thakle Credit box-e jabe */
+  if(isJr()&&/^line-\d+$/.test(el.dataset.target||"")&&el.value.trim()){
+   e.preventDefault();
+   const ix=+el.dataset.target.slice(5);
+   const resolved=window.vfResolveName?vfResolveName("ledger",el.value):el.value.trim();
+   if(!resolved){alert("No ledger found for: "+el.value.trim()
+     +". Please select from the list or Create.");
+    el.focus();el.select&&el.select();return}
+   if(window.vfSyncDom)vfSyncDom();
+   vfSetPick(el.dataset.target,resolved);vfPickState=null;
+   const p=$("selPanel");if(p){p.classList.remove("open");p.innerHTML=""}
+   const drTot=vf.lines.reduce((s,l,i)=>s+(i===ix?0:(+l.dr||0)),0);
+   const crTot=vf.lines.reduce((s,l,i)=>s+(i===ix?0:(+l.cr||0)),0);
+   renderVoucherForm();
+   focusSel26(`[data-amt="${drTot>crTot?"cr":"dr"}-${ix}"]`);return}
+  /* Journal amount Enter: next line, blank line Enter handled generic */
+  if(isJr()&&/^(dr|cr)-\d+$/.test(el.dataset.amt||"")){
+   e.preventDefault();if(window.vfSyncDom)vfSyncDom();vfPickState=null;
+   const ix=+el.dataset.amt.split("-")[1];
+   if(ix===vf.lines.length-1&&vf.lines[ix].ledger)
+    vf.lines.push({ledger:"",dr:"",cr:"",dc:"To"});
+   renderVoucherForm();focusSel26(`[data-target="line-${ix+1}"]`);return}
+  /* Purchase blank item -> additional ledger, blank additional -> Narration */
+  if(isPur()&&/^item-\d+$/.test(el.dataset.target||"")&&!el.value.trim()){
+   e.preventDefault();vfPickState=null;renderVoucherForm();
+   focusSel26('[data-target="add-0"]');return}
+  if(isPur()&&/^add-\d+$/.test(el.dataset.target||"")&&!el.value.trim()){
+   e.preventDefault();vfPickState=null;renderVoucherForm();
+   focusSel26("[data-narr]");return}}
+ _key26(e,el)};
+/* Journal unbalanced: clear difference message */
+const _accept26=vfAccept;
+vfAccept=function(){
+ if(isJr()){
+  if(window.vfSyncDom)vfSyncDom();
+  const dr=vf.lines.reduce((s,l)=>s+(+l.dr||0),0);
+  const cr=vf.lines.reduce((s,l)=>s+(+l.cr||0),0);
+  if(dr<=0||Math.abs(dr-cr)>0.01){
+   alert("Journal is not balanced. Debit "+fmt(dr)+" / Credit "+fmt(cr)
+     +" / Difference "+fmt(Math.abs(dr-cr))
+     +". Please make Debit and Credit equal.");
+   renderVoucherForm();
+   focusSel26('[data-target="line-0"]');return}}
+ _accept26()};
+/* Purchase open/reopen: cursor Party-te */
+const _form26=voucherForm;
+voucherForm=function(type,id){_form26(type,id);if(!vf)return;
+ if(isPur()){
+  const mine=vf;
+  [0,60,180,450].forEach(ms=>setTimeout(()=>{
+   if(vf!==mine||view!=="voucher")return;
+   const a=document.activeElement;
+   if(a&&a.closest&&a.closest(".vch-body")
+      &&a.dataset&&a.dataset.target)return;
+   const el=document.querySelector('[data-target="party"]');
+   if(el){el.focus();el.select&&el.select()}},ms))}};
+})();
+</script>
+
