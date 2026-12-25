@@ -1261,15 +1261,44 @@ const SYNC_URL='https://nvnogsganemysvbqmcpo.supabase.co';
 const SYNC_KEY='sb_publishable_tyWf1VnXMzNVBs22Qgs3wg_SBy6HegJ';
 let syncRows=[],syncToken='';
 function syncKind(v){return String(v.type||'').trim()}
+/* Daily Cash Status preset name -> existing Tally ledger (no duplicate ledger) */
+const SYNC_ALIAS={
+ 'dbbl 5451':'Dutch Bangla Bank(5451)','dbbl 1994':'Dutch Bangla Bank(11994)',
+ 'dbbl sheba bs cafe':'DBBL (Sheba Brand Shop)','dbbl cc loan a/c':'DBBL CC Loan A/C',
+ 'dhaka bank telecom':'Dhaka Bank','dhaka bank smile':'Dhaka Bank(Smile Communication)',
+ 'one bank distribution':'One Bank(Distribution)','city bank telecom':'City Bank Sheba Telecom',
+ 'city bank distribution':'City Bank Sheba Distribution',
+ 'city bank oppo dealer finance':'City Bank Sheba Telecom(Oppo Dealer Finance)',
+ 'city bank vivo dealer finance':'City Bank Sheba Distribution(Vivo Dealer Finance)',
+ 'brac bank':'Brac Bank C/A','transportation':'Exp Transportation','courier charge':'Exp Courier Bill',
+ 'top pay (oppo)':'Top Pay(Oppo Cardless EMI)','top pay (realme)':'Top Pay(Realme Bs)',
+ 'hire purchase (vivo bs)':'Hire Purchase Vivo Bs','sohoj kisti (samsung bs)':'Sohoj Kisti(Samsung Bs)',
+ 'sohoj kisti (honor bs)':'Sohoj Kisti(Honor BS)',
+ 'benli elec. bd ltd.':'Benli Electronic Enterprise Co. Ltd.(Realme)',
+ 'best tycoon elec. bd ltd.':'Best Tycoon (BD) Enterprise Ltd.','salextra bd ltd.':'Salextra Bd',
+ 'smart technology ltd (honor)':'Smart Technology Ltd.(Honor)','smart hi tech (honor)':'Smart High-Tech(Honor)'};
+const SYNC_UNMAPPED=new Set(['market expense (dso)','hire purchase (spc)']);
+function syncLedgerName(name){const raw=String(name||'').trim();if(!raw)return raw;
+ const low=raw.toLowerCase();
+ for(const n in S.ledgers)if(n.toLowerCase()===low)return n; /* exact first, case-insensitive */
+ const target=SYNC_ALIAS[low];if(!target)return raw;
+ for(const n in S.ledgers)if(n.toLowerCase()===target.toLowerCase())return n;
+ return target}
+function syncUnmapped(name){const raw=String(name||'').trim();
+ return SYNC_UNMAPPED.has(raw.toLowerCase())&&!Object.keys(S.ledgers).some(n=>n.toLowerCase()===raw.toLowerCase())?raw:null}
 function syncPlan(x){const v=x.voucher||{},k=syncKind(v),amt=+v.amount||0;
  const retail=v.ledger||((v.retailer||'')+(v.brand?' '+v.brand:''));
  const parents={};
- const plan=(label,type,party,amount,entries,narration)=>{entries=entries.filter(e=>e.ledger&&Math.abs(e.amount)>0.005);
-  return{label,type,party,amount,entries,parents,narration:narration||v.narration||('Day-End Sync '+label),
+ const plan=(label,type,party,amount,entries,narration)=>{
+  const flags=[...new Set(entries.map(e=>syncUnmapped(e.ledger)).filter(Boolean))];
+  entries=entries.filter(e=>e.ledger&&Math.abs(e.amount)>0.005)
+   .map(e=>({...e,ledger:syncLedgerName(e.ledger)}));
+  return{label,type,party:syncLedgerName(party),amount,entries,parents,flags,
+   narration:narration||v.narration||('Day-End Sync '+label),
    drL:entries.filter(e=>e.amount<0).map(e=>e.ledger).join(', ')||'—',
    crL:entries.filter(e=>e.amount>0).map(e=>e.ledger).join(', ')||'—'}};
- const dr=(l,a,parent)=>{if(parent)parents[l]=parent;return{ledger:l,amount:-a,bills:[]}};
- const cr=(l,a,parent)=>{if(parent)parents[l]=parent;return{ledger:l,amount:a,bills:[]}};
+ const dr=(l,a,parent)=>{if(parent){parents[l]=parent;parents[syncLedgerName(l)]=parent}return{ledger:l,amount:-a,bills:[]}};
+ const cr=(l,a,parent)=>{if(parent){parents[l]=parent;parents[syncLedgerName(l)]=parent}return{ledger:l,amount:a,bills:[]}};
  if(k==='Sales'){const sales='Sales '+(v.brand||'').trim();
   return plan('Sales','Sales',retail,+v.gross||amt,[
    dr('Cash',+v.cash||0,'Cash-in-hand'),
@@ -1317,13 +1346,15 @@ async function syncFetch(){const m=$("syncMsg");m.innerHTML='<p class="muted">Fe
   const j=await r.json();if(!r.ok)throw new Error(j.message||'Fetch failed');
   syncRows=j;const posted=new Set([...(S.syncPosted||[]),...S.vouchers.map(v=>v.syncId).filter(Boolean)]);
   const plans=syncRows.map(x=>syncPlan(x));
+  const newLed=[...new Set(plans.flatMap(p=>p.flags||[]))];
   m.innerHTML=syncRows.length?`<p><b>${syncRows.length} pending vouchers</b> • Total ৳ ${fmt(plans.reduce((t,p)=>t+p.amount,0))}</p>
+   ${newLed.length?'<p style="color:#b45309"><b>Check:</b> no Tally ledger matched for '+esc(newLed.join(', '))+' — a new ledger will be created on post.</p>':''}
    <p class="row"><button class="btn" onclick="syncAccept()">Accept and Post All</button></p>`
    :'<p><b>No pending vouchers.</b> Accept a date in Sheba Sales Day-End Sync first.</p>';
   $("syncOut").innerHTML=syncRows.length?`<table><tr><th>Date</th><th>Voucher No</th><th>Type</th><th>Ledger (Dr → Cr)</th><th>Narration</th><th style="text-align:right">Amount</th><th>Status</th></tr>
    ${syncRows.map((x,i)=>{const p=plans[i];return `<tr><td>${esc(x.voucher_date)}</td><td>${esc(x.voucher_no)}</td><td>${esc(p.label)}</td>
    <td>${esc(p.drL)} → ${esc(p.crL)}</td><td>${esc(p.narration)}</td><td style="text-align:right">${fmt(p.amount)}</td>
-   <td>${posted.has(x.id)?'Already posted':'Pending'}</td></tr>`}).join('')}</table>`:'';
+   <td>${posted.has(x.id)?'Already posted':'Pending'}${p.flags&&p.flags.length?'<br><span style="color:#b45309"><b>New ledger will be created:</b> '+esc(p.flags.join(', '))+'</span>':''}</td></tr>`}).join('')}</table>`:'';
  }catch(e){syncToken='';m.innerHTML='<p style="color:#b91c1c"><b>'+esc(e.message||e)+'</b></p>'}}
 async function syncAccept(){if(!syncRows.length)return;
  if(!confirm('Post '+syncRows.length+' vouchers into '+company+'?'))return;
@@ -2086,7 +2117,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.6.1";
+const APP_VERSION="2.6.2";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
