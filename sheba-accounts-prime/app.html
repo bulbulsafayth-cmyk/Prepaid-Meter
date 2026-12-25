@@ -2338,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.19";
+const APP_VERSION="2.8.20";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -4974,5 +4974,65 @@ vfFieldKey=function(e,el){
    if(a){a.focus();a.select&&a.select()}},40);
   return}
  _key19(e,el)};
+})();
+</script>
+<script>
+/* ===== v2.8.20 Cancel-reopen focus/visibility fix (Afia real PC) =====
+   Real screen after Cancel + F6: Particulars box invisible, focus stuck
+   on voucher No., typing went nowhere. Causes: (1) unfocused pick inputs
+   were transparent (border+background) so the box vanished when focus
+   was lost; (2) bottom X: Cancel cell stayed grey/dead because the
+   v2.8.18 string replace did not match the rendered HTML (extra space);
+   (3) single 60ms focus attempt could lose the race on a busy PC.
+   Fix: pick boxes always visible bordered, X Cancel really clickable,
+   Alt+X cancels a new draft, focus retried and No/Date never steal it. */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.vch-body .vf-pick,.vch-body .vf-pick:not(:focus){background:#fff!important;border:1px solid #8fb3cc!important;border-radius:3px;min-height:26px;box-sizing:border-box}
+.vch-body .vf-pick:focus{background:#fff3c4!important;border-color:#2f6fb2!important;outline:none}
+.vch-body [data-amt]{background:#fff!important;border:1px solid #8fb3cc!important}
+.vch-body [data-amt]:focus{background:#fff3c4!important;border-color:#2f6fb2!important}
+`;document.head.appendChild(st);
+function firstSel(){
+ if(!vf)return null;
+ if(vf.type==="Receipt")return '[data-target="part-0"]';
+ if(vf.type==="Payment")return '[data-target="accountLedger"]';
+ if(vf.type==="Contra")return '[data-target="toAcc"]';
+ return ".vch-body .vf-field"}
+function firstField(){const s=firstSel();return s?document.querySelector(s):null}
+function focusFirst(){
+ const el=firstField();if(!el)return;
+ el.focus();if(el.select)try{el.select()}catch(e){}}
+const _bar20=vfBottomBar;
+vfBottomBar=function(){let h=_bar20();
+ if(vf&&!vf.id)h=h.replace(/<div class="cell grey"\s*><b>X<\/b>: Cancel(?: Vch)?<\/div>/,
+  '<div class="cell" onclick="vfCancelDraft()"><b>X</b>: Cancel</div>');
+ return h};
+const _cancelVch20=vfCancelVoucher;
+vfCancelVoucher=function(){
+ if(vf&&!vf.id){vfCancelDraft();return}
+ _cancelVch20()};
+const _render20=renderVoucherForm;
+renderVoucherForm=function(){_render20();if(!vf)return;
+ document.querySelectorAll(".vch-nono input,.vch-datebox input")
+  .forEach(el=>{el.tabIndex=-1})};
+const _form20=voucherForm;
+voucherForm=function(type,id){_form20(type,id);if(!vf)return;
+ const mine=vf;
+ [0,60,180,450].forEach(ms=>setTimeout(()=>{
+  if(vf!==mine||view!=="voucher")return;
+  const a=document.activeElement;
+  const inBody=a&&a.closest&&a.closest(".vch-body");
+  if(inBody)return; /* user already in an entry field, do not steal */
+  focusFirst()},ms))};
+/* Typing while focus is lost (body / No. / Date) goes to the first
+   entry field instead of nowhere. */
+document.addEventListener("keydown",e=>{
+ if(view!=="voucher"||!vf||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!e.key||e.key.length!==1)return;
+ const a=document.activeElement;
+ if(a&&a.closest&&a.closest(".vch-body"))return;
+ if(a&&(a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
+ focusFirst()},true);
 })();
 </script>
