@@ -2338,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.21";
+const APP_VERSION="2.8.22";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3803,7 +3803,7 @@ renderVoucherForm=function(){if(!vf)return;
      Payment/Contra keep Account first. */
   const accRow=`<div class="vch-row"${vf.type==="Receipt"?' style="margin-top:10px"':""}><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
    <span>${pick(accTarget,accName)}</span></div>${balLine(accName,["Payment","Contra","Receipt"].includes(vf.type)?"Cur Bal":undefined)}`;
-  head=vf.type==="Receipt"?"":(vf.type==="Contra"?`<div class="vch-row" style="justify-content:center"><span>Voucher class: <b>Not Applicable</b></span></div>`:"")+accRow;
+  head=vf.type==="Receipt"?"":accRow;
   if(vf.type==="Contra"&&!vf.parts.length)
    vf.parts=[{ledger:"",amount:""}];
   if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
