@@ -1489,12 +1489,20 @@ function syncPlan(x){const v=x.voucher||{},k=syncKind(v),amt=+v.amount||0;
   const cheque=+v.cheque||0;
   const cashDr=(v.cash_only!==undefined&&v.cash_only!==null)?(+v.cash||0):(+v.cash||0)+cheque;
   const lineCount=Array.isArray(v.lines)?v.lines.length:(+v.entries||0);
-  return plan('Sales','Sales',retail,+v.gross||amt,[
+  const gross=+v.gross||amt,tpp=+v.tpp||0,dueDr=+v.due||0;
+  /* 02-Dec-FL: TPP moved out of Sales into a separate Journal (JN01..).
+     New Sales payload: Dr Retailer = due + TPP, no Discount line here, so
+     cash + due already equals gross. Old payload: Dr Retailer = due only and
+     cash + due + TPP equals gross, so keep the Discount Allowed line.
+     Detect by which equation balances — never post TPP twice. */
+  const tppInDue=tpp>0&&(v.tpp_journal||v.tpp_in_due||
+   (Math.abs(cashDr+dueDr-gross)<=0.01&&Math.abs(cashDr+dueDr+tpp-gross)>0.01));
+  return plan('Sales','Sales',retail,gross,[
    dr('Cash',cashDr,'Cash-in-hand'),
-   dr(retail,+v.due||0,'Sundry Debtors'),
-   dr('Discount Allowed',+v.tpp||0,'Indirect Expenses'),
-   cr(sales.trim(),+v.gross||0,'Sales Accounts')],
-   (v.narration||'Day-end sales')+' ('+lineCount+' entries, cash ৳ '+fmt(cashDr)+(cheque>0?' incl. cheque ৳ '+fmt(cheque)+' counted as cash':'')+', due ৳ '+fmt(v.due||0)+')')}
+   dr(retail,dueDr,'Sundry Debtors'),
+   dr('Discount Allowed',tppInDue?0:tpp,'Indirect Expenses'),
+   cr(sales.trim(),gross,'Sales Accounts')],
+   (v.narration||'Day-end sales')+' ('+lineCount+' entries, cash ৳ '+fmt(cashDr)+(cheque>0?' incl. cheque ৳ '+fmt(cheque)+' counted as cash':'')+', due ৳ '+fmt(dueDr)+(tppInDue&&tpp>0?', TPP ৳ '+fmt(tpp)+' via separate Journal':'')+')')}
  if(k==='Bank Deposit'){const bank=v.bank||v.debit_ledger||v.ledger;
   return plan(k,'Contra',bank,amt,[dr(bank,amt,'Bank Accounts'),cr('Cash',amt,'Cash-in-hand')],v.narration)}
  if(k==='Bank Withdrawal'){const bank=v.bank||v.credit_ledger||v.ledger;
@@ -1504,11 +1512,35 @@ function syncPlan(x){const v=x.voucher||{},k=syncKind(v),amt=+v.amount||0;
  if(k==='Cash Collection'){
   return plan(k,'Receipt',retail,amt,[dr('Cash',amt,'Cash-in-hand'),cr(retail,amt,'Sundry Debtors')],v.narration)}
  if(k==='Due Collection'){
-  return plan(k,'Receipt',retail,amt,[
-   dr('Cash',+v.cash||0,'Cash-in-hand'),
-   dr('Bank',+v.bank||0,'Bank Accounts'),
-   cr(retail,amt,'Sundry Debtors')],
-   (v.narration||'Due collection')+' ('+(v.entries||0)+' entries'+(+v.cheque_new>0?', new cheque ৳ '+fmt(v.cheque_new)+' — no cash entry':'')+')')}
+  /* Sales cheque was already counted as Cash at sale time, so a due-collection
+     cheque must NOT enter Cash again (24 Dec double count ৳3,05,220).
+     Only cash/bank parts post; cheque_new is narration only. Cheque-only
+     collection => amount 0, no entries => marked processed, no voucher. */
+  const cashPart=+v.cash||0,bankPart=+v.bank||0,total=cashPart+bankPart;
+  return plan(k,'Receipt',retail,total,[
+   dr('Cash',cashPart,'Cash-in-hand'),
+   dr('Bank',bankPart,'Bank Accounts'),
+   cr(retail,total,'Sundry Debtors')],
+   (v.narration||'Due collection')+' ('+(v.entries||0)+' entries'+(+v.cheque_new>0?', new cheque ৳ '+fmt(v.cheque_new)+' — no cash entry (already counted as cash at Sales)':'')+')')}
+ if(k==='Journal'||v.apex_type==='Journal'||/JN\d/i.test(String(v.voucher_no||x.voucher_no||''))){
+  /* TPP Journal (02-Dec-FL): Dr Discount Allowed / Cr Retailer-Brand, per
+     retailer+brand, so net retailer due = due only. Parse lines[] in the
+     shapes Sheba Sales may send; fall back to debit/credit ledgers. */
+  let entries=[];
+  if(Array.isArray(v.lines))for(const ln of v.lines){if(!ln)continue;
+   const name=ln.ledger||ln.name||ln.ledger_name;if(!name)continue;
+   const d=+(ln.debit??ln.dr??0)||0,c=+(ln.credit??ln.cr??0)||0;
+   if(d>0)entries.push(dr(name,d,name==='Discount Allowed'?'Indirect Expenses':'Sundry Debtors'));
+   else if(c>0)entries.push(cr(name,c,'Sundry Debtors'));
+   else{const a=+ln.amount||0,side=String(ln.side||ln.type||ln.dc||'').toLowerCase();
+    if(a>0&&/^(dr|debit|d)$/.test(side))entries.push(dr(name,a,name==='Discount Allowed'?'Indirect Expenses':'Sundry Debtors'));
+    else if(a>0&&/^(cr|credit|c)$/.test(side))entries.push(cr(name,a,'Sundry Debtors'))}}
+  if(!entries.length){const tppAmt=amt||+v.tpp||0;
+   entries=[dr(v.debit_ledger||'Discount Allowed',tppAmt,'Indirect Expenses'),
+    cr(v.credit_ledger||retail,tppAmt,'Sundry Debtors')]}
+  const total=entries.filter(e=>e.amount<0).reduce((t,e)=>t-e.amount,0);
+  return plan('Journal','Journal',retail,total||amt,entries,
+   v.narration||('TPP Journal — '+retail))}
  /* generic fallback: explicit debit/credit ledgers */
  if(v.debit_ledger&&v.credit_ledger&&amt>0)
   return plan(k||'Voucher','Journal',retail,amt,[dr(v.debit_ledger,amt),cr(v.credit_ledger,amt)],v.narration);
@@ -2451,7 +2483,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.30";
+const APP_VERSION="2.8.31";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
