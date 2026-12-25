@@ -419,6 +419,7 @@ function dataMenu(){openModal(`<h2>Data (Y)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();backupJSON()">Backup Company Data</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();scheduledBackupModal()">Scheduled Backup</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();driveBackupModal()">Google Drive Backup</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();apexPriceListModal()">Price List (Sheba Sales RP)</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();splitYearModal()">Split Data by Year (Export Year)</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewReportHub('verify')">Verify Data</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewModule('users')">Users &amp; Permissions</button></p>
@@ -1547,6 +1548,8 @@ function viewUtilities(){$("main").innerHTML=head("Utilities","Banking, delete v
  <button class="btn2" onclick="document.getElementById('restoreFile').click()">Restore from Backup</button></div>
  <div class="card"><h2>Export Tally XML</h2><p class="muted">Vouchers of current period, importable back into Tally.</p>
  <button class="btn2" onclick="exportXML()">Export Period Vouchers</button></div>
+ <div class="card"><h2>Price List (Sheba Sales RP)</h2><p class="muted">Sales Rate auto-fills from the Sheba Sales RP price list. Fetch it here; it also fetches when Apex opens.</p>
+ <button class="btn" onclick="apexPriceListModal()">Price List Settings</button></div>
  <div class="card"><h2>Google Drive Backup</h2><p class="muted">Password-encrypted backup to your Google Drive folder, daily 10:00 PM. Hisab stays on this PC.</p>
  <button class="btn" onclick="driveBackupModal()">Drive Backup Settings</button></div>
  <div class="card"><h2>Scheduled Backup</h2><p class="muted" id="schedInfo"></p>
@@ -2306,7 +2309,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.8";
+const APP_VERSION="2.8.9";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -4352,7 +4355,9 @@ function rateIndex(){
 function avgCost(name){const c=rateIndex(),o=stockOpening(name),w=c.inward[name]||{qty:0,value:0};
  const q=o.qty+w.qty;return q>0?(o.value+w.value)/q:0}
 function lastRate(name){
- const c=rateIndex(),saleSide=["Sales","Credit Note"].includes(vf.type);
+ const saleSide=["Sales","Credit Note"].includes(vf.type);
+ if(saleSide&&window.apexRpForItem){const rp=window.apexRpForItem(name);if(rp)return rp}
+ const c=rateIndex();
  const first=saleSide?c.sale[name]:c.purch[name];
  const second=saleSide?c.purch[name]:c.sale[name];
  return (first&&first.rate)||(second&&second.rate)||avgCost(name)||""}
@@ -4475,5 +4480,162 @@ saveVoucher=function(){
  const v=id?findVoucher(id):(S.vouchers.length>before?S.vouchers[S.vouchers.length-1]:null);
  if(v&&_rateCache.key){indexVoucher(v,S.vouchers.length);
   _rateCache.key=rateKey()}};
+})();
+</script>
+<script>
+/* ===== Apex price list (Cafe RP) storage + matching =====
+   S.priceList = {source, updatedAt, rows:[{brand,model,variant,rp,mrp,updatedAt}],
+                  map:{apexItemName:"brand|model|variant"}, unmatched:[itemName]}
+   Sheba Sales sync fills this via apexSetPriceList(rows,"Sheba Sales",updatedAt).
+   Sales Rate prefers RP here; last-sale rate is only fallback. No prices invented. */
+(function(){
+const BRANDS=["samsung","galaxy","oppo","vivo","zte","nubia","honor","realme","nokia","hmd","xtra","htc","coolpad","infinix","tecno","xiaomi","redmi","poco","apple","iphone"];
+function norm(s){return String(s||"").toLowerCase().replace(/5g/g,"").replace(/[^a-z0-9]/g,"")}
+function modelKey(model){
+ let m=String(model||"").toLowerCase();
+ for(const b of BRANDS)m=m.replace(new RegExp("\\b"+b+"\\b","g")," ");
+ return norm(m)}
+function variantOf(s){const m=String(s||"").match(/(\d+)\s*\/\s*(\d+)/);
+ return m?m[1]+"/"+m[2]:""}
+function parseItem(name){
+ const variant=variantOf(name);
+ let model=String(name||"").replace(/\d+\s*\/\s*\d+\s*(gb)?/i," ");
+ const low=String(name||"").toLowerCase();
+ const brand=BRANDS.find(b=>new RegExp("\\b"+b+"\\b").test(low))
+   ||BRANDS.find(b=>low.startsWith(b))||"";
+ return{brand,model:modelKey(model),variant}}
+function rowKey(r){return [String(r.brand||"").toLowerCase(),modelKey(r.model),
+ String(r.variant||"").replace(/gb/i,"").trim()].join("|")}
+function priceList(){if(!S.priceList)S.priceList={source:"",updatedAt:"",rows:[],map:{},unmatched:[]};
+ if(!Array.isArray(S.priceList.rows))S.priceList.rows=[];
+ if(!S.priceList.map)S.priceList.map={};
+ return S.priceList}
+function matchRow(name){
+ const pl=priceList();if(!pl.rows.length)return null;
+ const mapped=pl.map[name];
+ if(mapped){const r=pl.rows.find(x=>rowKey(x)===mapped);if(r)return r}
+ const it=parseItem(name);
+ const cands=pl.rows.filter(r=>modelKey(r.model)===it.model
+   &&String(r.variant||"").replace(/gb/i,"").trim()===it.variant);
+ if(!cands.length){
+  /* accessory / no-variant: full normalized name match */
+  const full=norm(name);
+  return pl.rows.find(r=>norm((r.brand||"")+" "+r.model)===full
+    ||norm(r.model)===full)||null}
+ if(cands.length===1)return cands[0];
+ const byBrand=cands.filter(r=>String(r.brand||"").toLowerCase()===it.brand
+   ||(it.brand==="galaxy"&&String(r.brand||"").toLowerCase()==="samsung"));
+ return byBrand.length===1?byBrand[0]:null}
+window.apexRpForItem=function(name){
+ const r=matchRow(name);return r&&+r.rp>0?+r.rp:0};
+function recomputeUnmatched(){
+ const pl=priceList();
+ pl.unmatched=stockItemNames().filter(n=>!matchRow(n));
+ return pl.unmatched}
+window.apexSetPriceList=function(rows,source,updatedAt){
+ const pl=priceList(),now=updatedAt||new Date().toISOString();
+ const byKey={};
+ for(const raw of(rows||[])){
+  const r={brand:String(raw.brand||"").trim(),
+   model:String(raw.model||raw.name||raw.item||"").trim(),
+   variant:String(raw.variant||"").replace(/gb/i,"").trim(),
+   rp:+raw.rp||+raw.RP||0,mrp:+raw.mrp||+raw.MRP||0,
+   updatedAt:raw.updatedAt||now};
+  if(!r.model||!(r.rp>0))continue;
+  const k=rowKey(r),cur=byKey[k];
+  if(!cur||r.updatedAt>=cur.updatedAt)byKey[k]=r}
+ pl.rows=Object.values(byKey).sort((a,b)=>
+   (a.brand+a.model+a.variant).localeCompare(b.brand+b.model+b.variant));
+ pl.source=source||pl.source||"Manual import";pl.updatedAt=now;
+ recomputeUnmatched();save();
+ if(window.audit)audit("Price List Update",pl.source+" • "+pl.rows.length+" rows");
+ return{rows:pl.rows.length,unmatched:pl.unmatched.length,updatedAt:pl.updatedAt}};
+window.apexMapPriceItem=function(item,key){
+ const pl=priceList();if(key)pl.map[item]=key;else delete pl.map[item];
+ recomputeUnmatched();save();apexPriceListModal()};
+window.apexPriceListStatus=function(){
+ const pl=priceList();
+ return{source:pl.source||"",updatedAt:pl.updatedAt||"",rows:pl.rows.length,
+  unmatched:(pl.unmatched||[]).length}};
+function parsePriceText(text){
+ text=String(text||"").trim();if(!text)return[];
+ if(text[0]==="["||text[0]==="{"){const j=JSON.parse(text);
+  return Array.isArray(j)?j:(j.rows||j.priceList||[])}
+ return text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
+  .filter(line=>!/^brand\s*,/i.test(line))
+  .map(line=>{const c=line.split(",").map(x=>x.trim());
+   return{brand:c[0],model:c[1],variant:c[2],rp:+c[3],mrp:+c[4]}})}
+window.apexImportPriceText=function(text){
+ try{const rows=parsePriceText(text);
+  if(!rows.length)return alert("No price rows found. Use CSV: Brand,Model,Variant,RP,MRP");
+  const r=apexSetPriceList(rows,"Manual import");
+  toast("Price list updated: "+r.rows+" rows, "+r.unmatched+" items unmatched");
+  apexPriceListModal();
+ }catch(e){alert("Price list could not be read: "+e.message)}};
+window.apexPriceListModal=function(){
+ const pl=priceList();recomputeUnmatched();
+ const st=apexPriceListStatus();
+ const rowOpts=pl.rows.map(r=>`<option value="${esc(rowKey(r))}">${esc((r.brand+" "+r.model+" "+r.variant).trim())} — RP ${fmt(r.rp)}</option>`).join("");
+ openModal(`<h2>Price List (Sheba Sales RP)</h2>
+ <p class="muted">Sales entry Rate auto-fills from this RP price list first.
+ If a model is not in the list, the last sale rate is used. Rate can always be changed by hand.</p>
+ <p><b>Rows:</b> ${st.rows} &nbsp; <b>Source:</b> ${esc(st.source||"—")}
+ &nbsp; <b>Updated:</b> ${esc(st.updatedAt?st.updatedAt.slice(0,10):"—")}
+ &nbsp; <b>Unmatched items:</b> ${st.unmatched}</p>
+ <p class="muted">Price change: paste the new list below (or Fetch from Sheba Sales) and press
+ Update Price List — new Sales entries will use the new RP. Old vouchers do not change.</p>
+ <textarea id="plText" class="inp" rows="7" style="width:100%"
+  placeholder="Brand,Model,Variant,RP,MRP&#10;Vivo,V70 FE 5G,8/256,51300,53999"></textarea>
+ <p class="row mt"><button class="btn" onclick="apexFetchPriceList(true)">Fetch Price List from Sheba Sales</button>
+ <button class="btn2" onclick="apexImportPriceText(document.getElementById('plText').value)">Update Price List</button>
+ <button class="btn2" onclick="closeModal()">Close</button></p>
+ ${pl.unmatched.length?`<h3 style="margin-top:14px">Unmatched items (first 50)</h3>
+ <p class="muted">These Apex items have no RP match yet — map one by hand if needed.</p>
+ ${pl.unmatched.slice(0,50).map(n=>`<div class="vch-row"><span style="flex:1">${esc(n)}</span>
+  <select class="inp" style="width:320px" onchange="apexMapPriceItem('${jsArg(n)}',this.value)">
+  <option value="">— map to price row —</option>${rowOpts}</select></div>`).join("")}`:""}`)};
+})();
+</script>
+<script>
+/* ===== Fetch RP price list from Sheba Sales (Supabase) =====
+   Expected schema (main chat to match):
+     table public.apex_price_list
+       brand text, model text, variant text,
+       rp numeric, mrp numeric, updated_at timestamptz
+   Tolerant aliases accepted: name/item/product_name, rp_price/price.
+   Read access: publishable (anon) key, or Day-End Sync login token if present.
+   Fetch on Apex open / company switch + manual button. Failure keeps old list. */
+(function(){
+let fetching=false;
+function normalizeRow(r){
+ return{brand:r.brand||"",model:r.model||r.name||r.item||r.product_name||"",
+  variant:r.variant||"",rp:+r.rp||+r.rp_price||+r.price||0,
+  mrp:+r.mrp||+r.mrp_price||0,updatedAt:r.updated_at||r.updatedAt||""}}
+window.apexFetchPriceList=async function(manual){
+ if(fetching)return null;fetching=true;
+ try{
+  const headers={apikey:SYNC_KEY,
+   Authorization:"Bearer "+((typeof syncToken!=="undefined"&&syncToken)||SYNC_KEY)};
+  const r=await fetch(SYNC_URL+"/rest/v1/apex_price_list?select=*&limit=5000",{headers});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((j&&(j.message||j.hint))||("HTTP "+r.status));
+  const rows=(Array.isArray(j)?j:[]).map(normalizeRow).filter(x=>x.model&&x.rp>0);
+  if(!rows.length)throw new Error("No RP price rows found in Sheba Sales yet.");
+  const updatedAt=rows.map(x=>x.updatedAt).filter(Boolean).sort().pop()
+    ||new Date().toISOString();
+  const res=apexSetPriceList(rows,"Sheba Sales",updatedAt);
+  if(manual){toast("Price list fetched: "+res.rows+" rows, "
+    +res.unmatched+" items unmatched");apexPriceListModal()}
+  return res;
+ }catch(e){
+  if(manual)alert("Price list fetch failed: "+(e.message||e)
+    +"\nOld price list (if any) is kept. Sales Rate will use last sale rate meanwhile.");
+  return null;
+ }finally{fetching=false}};
+const _switchPrice=switchCompany;
+switchCompany=async function(c){await _switchPrice(c);
+ setTimeout(()=>apexFetchPriceList(false),800)};
+setTimeout(()=>{if(typeof companyOpen!=="undefined"&&companyOpen)
+ apexFetchPriceList(false)},2500);
 })();
 </script>
