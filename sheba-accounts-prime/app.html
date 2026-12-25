@@ -2309,7 +2309,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.9";
+const APP_VERSION="2.8.10";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -4483,79 +4483,118 @@ saveVoucher=function(){
 })();
 </script>
 <script>
-/* ===== Apex price list (Cafe RP) storage + matching =====
+/* ===== Apex price list (Sheba Sales RP) storage + matching =====
    S.priceList = {source, updatedAt, rows:[{brand,model,variant,rp,mrp,updatedAt}],
                   map:{apexItemName:"brand|model|variant"}, unmatched:[itemName]}
    Sheba Sales sync fills this via apexSetPriceList(rows,"Sheba Sales",updatedAt).
-   Sales Rate prefers RP here; last-sale rate is only fallback. No prices invented. */
+   Sales Rate prefers RP here; last-sale rate is only fallback. No prices invented.
+   Matching is name-format tolerant (Sam=Samsung, 8GB/256GB=8/256 Gb, V70 FE=V70FE,
+   word order, variant inside model name, 5G optional) but variant-exact:
+   8/128 never takes the 8/256 price, Live Demo/Lost items never match. */
 (function(){
-const BRANDS=["samsung","galaxy","oppo","vivo","zte","nubia","honor","realme","nokia","hmd","xtra","htc","coolpad","infinix","tecno","xiaomi","redmi","poco","apple","iphone"];
-function norm(s){return String(s||"").toLowerCase().replace(/5g/g,"").replace(/[^a-z0-9]/g,"")}
-function modelKey(model){
- let m=String(model||"").toLowerCase();
- for(const b of BRANDS)m=m.replace(new RegExp("\\b"+b+"\\b","g")," ");
- return norm(m)}
-function variantOf(s){const m=String(s||"").match(/(\d+)\s*\/\s*(\d+)/);
+const BRAND_ALIAS={sam:"samsung",samsung:"samsung",galaxy:"samsung",oppo:"oppo",
+ vivo:"vivo",zte:"zte",nokia:"nokia",hmd:"hmd",xtra:"xtra",htc:"htc",
+ realme:"realme",honor:"honor",riro:"riro",coolpad:"coolpad",infinix:"infinix",
+ tecno:"tecno",xiaomi:"xiaomi",redmi:"redmi",poco:"poco",apple:"apple",iphone:"iphone"};
+const DROP_TOKENS=new Set(["blade","nubia"]); /* ZTE sub-brand words differ between lists */
+function variantOf(s){const m=String(s||"").match(/(\d+)\s*(?:gb)?\s*\/\s*(\d+)/i);
  return m?m[1]+"/"+m[2]:""}
-function parseItem(name){
- const variant=variantOf(name);
- let model=String(name||"").replace(/\d+\s*\/\s*\d+\s*(gb)?/i," ");
- const low=String(name||"").toLowerCase();
- const brand=BRANDS.find(b=>new RegExp("\\b"+b+"\\b").test(low))
-   ||BRANDS.find(b=>low.startsWith(b))||"";
- return{brand,model:modelKey(model),variant}}
-function rowKey(r){return [String(r.brand||"").toLowerCase(),modelKey(r.model),
- String(r.variant||"").replace(/gb/i,"").trim()].join("|")}
+function splitSuffix(tok){
+ let parts=[tok];
+ let m=tok.match(/^([a-z]*\d+)(fe|pro|lite|max|ultra|design|plus)$/);
+ if(m)parts=[m[1],m[2]];
+ else{m=tok.match(/^(reno\d+)(f)$/);if(m)parts=[m[1],m[2]]}
+ /* Reno14 = Reno 14, 14F = 14 F: split letter/number boundaries */
+ return parts.flatMap(x=>x.match(/[a-z]+|\d+/g)||[x])}
+function parseName(s,brandHint){
+ const variant=variantOf(s);
+ let t=String(s||"").toLowerCase()
+  .replace(/\d+\s*(?:gb)?\s*\/\s*\d+\s*(?:gb)?/g," ")
+  .replace(/\b[45]g\b/g," ").replace(/[^a-z0-9]+/g," ");
+ let brand=BRAND_ALIAS[String(brandHint||"").toLowerCase()]||"";
+ const toks=[];
+ for(let tok of t.split(/\s+/).filter(Boolean)){
+  tok=tok.replace(/([a-z0-9])5g$/,"$1");
+  if(BRAND_ALIAS[tok]){if(!brand)brand=BRAND_ALIAS[tok];continue}
+  if(DROP_TOKENS.has(tok))continue;
+  toks.push(...splitSuffix(tok))}
+ return{brand,variant,model:[...toks].sort().join(""),
+  relaxed:toks.filter(x=>x!=="ds"&&!/^20\d\d$/.test(x)).sort().join("")}}
+function rowParsed(r){const p=parseName(r.model,r.brand);
+ return{row:r,brand:p.brand,model:p.model,relaxed:p.relaxed,
+  variant:variantOf(r.variant)||p.variant}}
+function rowKey(r){const p=rowParsed(r);return[p.brand,p.model,p.variant].join("|")}
+function legacyRowKey(r){ /* pre-v2.9 map keys */
+ const BRANDS=["samsung","galaxy","oppo","vivo","zte","nubia","honor","realme","nokia","hmd","xtra","htc","coolpad","infinix","tecno","xiaomi","redmi","poco","apple","iphone"];
+ let m=String(r.model||"").toLowerCase();
+ for(const b of BRANDS)m=m.replace(new RegExp("\\b"+b+"\\b","g")," ");
+ return[String(r.brand||"").toLowerCase(),
+  m.replace(/5g/g,"").replace(/[^a-z0-9]/g,""),
+  String(r.variant||"").replace(/gb/i,"").trim()].join("|")}
 function priceList(){if(!S.priceList)S.priceList={source:"",updatedAt:"",rows:[],map:{},unmatched:[]};
  if(!Array.isArray(S.priceList.rows))S.priceList.rows=[];
  if(!S.priceList.map)S.priceList.map={};
  return S.priceList}
+let _rowCache={key:"",parsed:[]};
+function parsedRows(){const pl=priceList();
+ const key=pl.rows.length+"|"+pl.updatedAt+"|"+pl.rows.reduce((a,r)=>a+(+r.rp||0),0);
+ if(_rowCache.key!==key)_rowCache={key,parsed:pl.rows.map(rowParsed)};
+ return _rowCache.parsed}
+function pickCandidate(cands,brand){
+ if(!cands.length)return null;
+ if(cands.length===1)return cands[0].row;
+ const byBrand=cands.filter(c=>c.brand===brand);
+ return byBrand.length===1?byBrand[0].row:null}
 function matchRow(name){
  const pl=priceList();if(!pl.rows.length)return null;
+ if(/live\s*demo|\(lost\)|\blost\b/i.test(String(name||"")))return null;
  const mapped=pl.map[name];
- if(mapped){const r=pl.rows.find(x=>rowKey(x)===mapped);if(r)return r}
- const it=parseItem(name);
- const cands=pl.rows.filter(r=>modelKey(r.model)===it.model
-   &&String(r.variant||"").replace(/gb/i,"").trim()===it.variant);
- if(!cands.length){
-  /* accessory / no-variant: full normalized name match */
-  const full=norm(name);
-  return pl.rows.find(r=>norm((r.brand||"")+" "+r.model)===full
-    ||norm(r.model)===full)||null}
- if(cands.length===1)return cands[0];
- const byBrand=cands.filter(r=>String(r.brand||"").toLowerCase()===it.brand
-   ||(it.brand==="galaxy"&&String(r.brand||"").toLowerCase()==="samsung"));
- return byBrand.length===1?byBrand[0]:null}
+ if(mapped){const r=pl.rows.find(x=>rowKey(x)===mapped||legacyRowKey(x)===mapped);
+  if(r)return r}
+ const it=parseName(name),rows=parsedRows();
+ let hit=pickCandidate(rows.filter(c=>c.model===it.model&&c.variant===it.variant),it.brand);
+ if(hit)return hit;
+ /* relaxed: Ds / year word may be present on one side only (Nokia 150 Ds = 150 Ds 2023) */
+ return pickCandidate(rows.filter(c=>c.relaxed===it.relaxed&&c.variant===it.variant),it.brand)}
 window.apexRpForItem=function(name){
  const r=matchRow(name);return r&&+r.rp>0?+r.rp:0};
 function recomputeUnmatched(){
- const pl=priceList();
- pl.unmatched=stockItemNames().filter(n=>!matchRow(n));
+ const pl=priceList(),names=stockItemNames();
+ pl.matchedItems=[];pl.unmatched=[];const matchedKeys=new Set();
+ for(const n of names){const r=matchRow(n);
+  if(r){pl.matchedItems.push(n);matchedKeys.add(rowKey(r))}
+  else pl.unmatched.push(n)}
+ pl.matchedRows=matchedKeys.size;
  return pl.unmatched}
 window.apexSetPriceList=function(rows,source,updatedAt){
  const pl=priceList(),now=updatedAt||new Date().toISOString();
  const byKey={};
  for(const raw of(rows||[])){
   const r={brand:String(raw.brand||"").trim(),
-   model:String(raw.model||raw.name||raw.item||"").trim(),
-   variant:String(raw.variant||"").replace(/gb/i,"").trim(),
-   rp:+raw.rp||+raw.RP||0,mrp:+raw.mrp||+raw.MRP||0,
-   updatedAt:raw.updatedAt||now};
+   model:String(raw.model||raw.name||raw.item||raw.item_name||"").trim(),
+   variant:variantOf(raw.variant)||variantOf(raw.model||raw.name||raw.item||raw.item_name||""),
+   rp:+raw.rp||+raw.RP||+raw.rp_price||+raw.price||0,
+   mrp:+raw.mrp||+raw.MRP||+raw.mrp_price||0,
+   updatedAt:raw.updatedAt||raw.updated_at||now};
   if(!r.model||!(r.rp>0))continue;
+  if(raw.is_active===false)continue;
   const k=rowKey(r),cur=byKey[k];
   if(!cur||r.updatedAt>=cur.updatedAt)byKey[k]=r}
  pl.rows=Object.values(byKey).sort((a,b)=>
    (a.brand+a.model+a.variant).localeCompare(b.brand+b.model+b.variant));
  pl.source=source||pl.source||"Manual import";pl.updatedAt=now;
+ _rowCache={key:"",parsed:[]};
  recomputeUnmatched();save();
  if(window.audit)audit("Price List Update",pl.source+" • "+pl.rows.length+" rows");
- return{rows:pl.rows.length,unmatched:pl.unmatched.length,updatedAt:pl.updatedAt}};
+ return{rows:pl.rows.length,matched:(pl.matchedItems||[]).length,
+  matchedRows:pl.matchedRows||0,unmatched:pl.unmatched.length,updatedAt:pl.updatedAt}};
 window.apexMapPriceItem=function(item,key){
  const pl=priceList();if(key)pl.map[item]=key;else delete pl.map[item];
  recomputeUnmatched();save();apexPriceListModal()};
 window.apexPriceListStatus=function(){
  const pl=priceList();
  return{source:pl.source||"",updatedAt:pl.updatedAt||"",rows:pl.rows.length,
+  matched:(pl.matchedItems||[]).length,matchedRows:pl.matchedRows||0,
   unmatched:(pl.unmatched||[]).length}};
 function parsePriceText(text){
  text=String(text||"").trim();if(!text)return[];
@@ -4569,19 +4608,35 @@ window.apexImportPriceText=function(text){
  try{const rows=parsePriceText(text);
   if(!rows.length)return alert("No price rows found. Use CSV: Brand,Model,Variant,RP,MRP");
   const r=apexSetPriceList(rows,"Manual import");
-  toast("Price list updated: "+r.rows+" rows, "+r.unmatched+" items unmatched");
+  toast("Price list updated: "+r.rows+" rows, "+r.matched+" items matched");
   apexPriceListModal();
  }catch(e){alert("Price list could not be read: "+e.message)}};
+function relevantUnmatched(pl){
+ /* one pass: stock on hand + sold in last 12 months */
+ const onHand={},recent=new Set();
+ const cutoff=new Date(Date.now()-365*864e5).toISOString().slice(0,10);
+ for(const n in S.stock)onHand[n]=+((S.stock[n]||{}).openingQty)||0;
+ for(const v of S.vouchers)for(const i of(v.inventory||[])){
+  if(!i.item)continue;
+  onHand[i.item]=(onHand[i.item]||0)+invDir(v,i)*Math.abs(+i.qty||0);
+  if(v.type==="Sales"&&v.date>=cutoff)recent.add(i.item)}
+ return pl.unmatched.filter(n=>(onHand[n]||0)>0||recent.has(n))}
 window.apexPriceListModal=function(){
  const pl=priceList();recomputeUnmatched();
  const st=apexPriceListStatus();
+ const showAll=!!window._plShowAll;
+ const relevant=relevantUnmatched(pl);
+ const shown=(showAll?pl.unmatched:relevant).slice(0,50);
  const rowOpts=pl.rows.map(r=>`<option value="${esc(rowKey(r))}">${esc((r.brand+" "+r.model+" "+r.variant).trim())} — RP ${fmt(r.rp)}</option>`).join("");
  openModal(`<h2>Price List (Sheba Sales RP)</h2>
  <p class="muted">Sales entry Rate auto-fills from this RP price list first.
  If a model is not in the list, the last sale rate is used. Rate can always be changed by hand.</p>
- <p><b>Rows:</b> ${st.rows} &nbsp; <b>Source:</b> ${esc(st.source||"—")}
- &nbsp; <b>Updated:</b> ${esc(st.updatedAt?st.updatedAt.slice(0,10):"—")}
- &nbsp; <b>Unmatched items:</b> ${st.unmatched}</p>
+ <p style="font-size:16px"><b>Matched items: ${st.matched}</b>
+ &nbsp;(${st.matchedRows} of ${st.rows} price rows)</p>
+ <p><b>Price rows:</b> ${st.rows} &nbsp; <b>Source:</b> ${esc(st.source||"—")}
+ &nbsp; <b>Updated:</b> ${esc(st.updatedAt?st.updatedAt.slice(0,10):"—")}</p>
+ <p class="muted">Old items without an RP price are normal — Apex holds 10 years of items,
+ only current models have RP prices. Their Rate uses the last sale rate.</p>
  <p class="muted">Price change: paste the new list below (or Fetch from Sheba Sales) and press
  Update Price List — new Sales entries will use the new RP. Old vouchers do not change.</p>
  <textarea id="plText" class="inp" rows="7" style="width:100%"
@@ -4589,11 +4644,14 @@ window.apexPriceListModal=function(){
  <p class="row mt"><button class="btn" onclick="apexFetchPriceList(true)">Fetch Price List from Sheba Sales</button>
  <button class="btn2" onclick="apexImportPriceText(document.getElementById('plText').value)">Update Price List</button>
  <button class="btn2" onclick="closeModal()">Close</button></p>
- ${pl.unmatched.length?`<h3 style="margin-top:14px">Unmatched items (first 50)</h3>
- <p class="muted">These Apex items have no RP match yet — map one by hand if needed.</p>
- ${pl.unmatched.slice(0,50).map(n=>`<div class="vch-row"><span style="flex:1">${esc(n)}</span>
+ ${shown.length?`<h3 style="margin-top:14px">${showAll?"All items without RP price":"Current items without RP price"} (${showAll?pl.unmatched.length:relevant.length})</h3>
+ <p class="muted">${showAll?"Every Apex item with no RP match.":"Only items in stock or sold in the last 12 months."}
+ Map one by hand only if its RP price is in the list under another name.</p>
+ ${shown.map(n=>`<div class="vch-row"><span style="flex:1">${esc(n)}</span>
   <select class="inp" style="width:320px" onchange="apexMapPriceItem('${jsArg(n)}',this.value)">
-  <option value="">— map to price row —</option>${rowOpts}</select></div>`).join("")}`:""}`)};
+  <option value="">— map to price row —</option>${rowOpts}</select></div>`).join("")}`:
+ `<p class="muted" style="margin-top:14px">No current items are missing an RP price.</p>`}
+ <p class="row mt"><button class="btn2" onclick="window._plShowAll=${showAll?"false":"true"};apexPriceListModal()">${showAll?"Show current items only":"Show all unmatched"}</button></p>`)};
 })();
 </script>
 <script>
@@ -4625,7 +4683,7 @@ window.apexFetchPriceList=async function(manual){
     ||new Date().toISOString();
   const res=apexSetPriceList(rows,"Sheba Sales",updatedAt);
   if(manual){toast("Price list fetched: "+res.rows+" rows, "
-    +res.unmatched+" items unmatched");apexPriceListModal()}
+    +res.matched+" items matched");apexPriceListModal()}
   return res;
  }catch(e){
   if(manual)alert("Price list fetch failed: "+(e.message||e)
