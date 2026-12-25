@@ -2134,7 +2134,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.6";
+const APP_VERSION="2.7.7";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3841,4 +3841,22 @@ renderVoucherForm=function(){if(vf&&vf.mode==='item'&&!vf.addLines.some(a=>!a.le
 })();
 </script>
 
+
+<script>
+/* Esc soft chime (Afia) — WebAudio, no file, short and quiet */
+(function(){let ctx=null,last=0;
+function escBeep(){const now=Date.now();if(now-last<180)return;last=now;
+ try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state==='suspended')ctx.resume();
+  const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='sine';o.frequency.setValueAtTime(880,t);
+  o.frequency.exponentialRampToValueAtTime(660,t+0.09);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.045,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.11);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.12);
+ }catch(e){}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat)escBeep()},true);
+window.escBeep=escBeep;})();
+</script>
 </body></html>
