@@ -2133,7 +2133,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.7.4";
+const APP_VERSION="2.7.5";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3741,10 +3741,7 @@ window.bankAllocPopup=function(){const a=(vf.bankAlloc||{});stripTitle('Bank All
  ${popBar([['Q','Quit',"closeModal()"],['A','Accept',"bankAllocAccept()"]])}</div>`)};
 window.bankAllocAccept=function(){vf.bankAlloc={type:$('baType').value,no:$('baNo').value,date:parseDate($('baDate').value)||vf.date,amount:+$('baAmt').value||0,ledger:vf._bankLedger};
  vf._bankDone=true;closeModal();saveVoucher()};
-/* Dispatch/Party details auto-popup after Party on Sales (F12 dispatchDetails on) */
-const _pick27=window.vfSetPick;
-if(_pick27)window.vfSetPick=function(t,v){_pick27(t,v);
- if(t==='party'&&vf&&vf.type==='Sales'&&!vf._dispatchDone&&(vfCfg().dispatchDetails!==false)){vf._dispatchDone=true;setTimeout(()=>vfDispatchPopup(),80)}};
+/* Dispatch/Party details: no auto-popup (Afia) — More Details only */
 })();
 
 /* ===== v2.7 audit batch 2: share, masters menu, unused delete, company profile, amount in words ===== */
