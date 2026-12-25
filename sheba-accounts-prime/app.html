@@ -548,9 +548,14 @@ function vfDefaultLedger(type){const want={"Sales":"Sales","Credit Note":"Sales"
  if(grp){const n=Object.keys(S.ledgers).find(x=>grpEq((S.ledgers[x]||{}).parent,grp));if(n)return n}
  return want[type]||""}
 function vfCashBank(){const n=Object.keys(S.ledgers).find(x=>grpEq((S.ledgers[x]||{}).parent,"Cash-in-Hand")||grpEq((S.ledgers[x]||{}).parent,"Bank Accounts"));return n||"Cash"}
-function stockOnHand(name){const o=stockOpening(name);let q=o.qty;
+let _sohCache={key:"",map:{}};
+function stockOnHand(name){/* cached per data version: full voucher scan per render froze entry */
+ const key=company+"|"+_dataVer+"|"+S.vouchers.length+"|"+((vf&&vf.id)||"");
+ if(_sohCache.key!==key)_sohCache={key,map:{}};
+ if(name in _sohCache.map)return _sohCache.map[name];
+ const o=stockOpening(name);let q=o.qty;
  for(const v of S.vouchers){if(vf&&vf.id&&v.id===vf.id)continue;for(const i of(v.inventory||[]))if(i.item===name)q+=invDir(v,i)*Math.abs(+i.qty||0)}
- return q}
+ _sohCache.map[name]=q;return q}
 function voucherForm(type,id){const v=id?findVoucher(id):null;type=v?v.type:type;
  const cfg=vfCfg();let mode=(cfg.modes||{})[type]||((VCH_MODES[type]||[["voucher"]])[0][0]);
  if(v&&(v.inventory||[]).length)mode="item";
@@ -1081,9 +1086,13 @@ function viewStock(){const items={};for(const n in S.stock)items[n]={...S.stock[
 const jsArg=n=>esc(n).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 function invDir(v,i){if(i.amount<0)return 1;if(i.amount>0)return -1;
  return(v.type==="Purchase"||v.type==="Receipt")?1:-1}
-function stockItemNames(){const set=new Set(Object.keys(S.stock));
+let _sinCache={key:"",names:null};
+function stockItemNames(){/* cached: scanning lakhs of vouchers per keystroke made the item list feel absent */
+ const key=company+"|"+_dataVer+"|"+S.vouchers.length+"|"+Object.keys(S.stock).length;
+ if(_sinCache.key===key&&_sinCache.names)return _sinCache.names;
+ const set=new Set(Object.keys(S.stock));
  for(const v of S.vouchers)for(const i of(v.inventory||[]))if(i.item)set.add(i.item);
- return[...set].sort()}
+ const names=[...set].sort();_sinCache={key,names};return names}
 function stockOpening(name){const it=S.stock[name]||{};
  const qty=+it.openingQty||0;
  let value=it.openingValue!==undefined&&+it.openingValue!==0?Math.abs(+it.openingValue):qty*(+it.openingRate||0);
@@ -2297,7 +2306,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.6";
+const APP_VERSION="2.8.7";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3712,7 +3721,7 @@ renderVoucherForm=function(){if(!vf)return;
    <td class="r">${amt("qty-"+ix,i.qty)}</td><td class="r">${amt("rate-"+ix,i.rate)}</td>
    <td>${esc((S.stock[i.item]||{}).unit||"")}</td>
    ${disc?`<td class="r">${amt("disc-"+ix,i.disc)}</td>`:""}
-   <td class="r">${a?fmt(a):""}</td></tr>`}).join("")}
+   <td class="r" data-amtcell="${ix}">${a?fmt(a):""}</td></tr>`}).join("")}
   ${vf.addLines.map((a,ix)=>`<tr><td>${pick("add-"+ix,a.ledger)}</td><td></td>
    <td class="r">${amt("addpct-"+ix,a.percent)}</td><td>${a.percent?"%":""}</td>${disc?"<td></td>":""}
    <td class="r">${amt("addamt-"+ix,a.percent?Math.round(a._amt*100)/100:a.amount)}</td></tr>`).join("")}
@@ -4181,6 +4190,10 @@ renderVoucherForm=function(){blankRows();_render()};
 const _form=voucherForm;
 voucherForm=function(type,id){_form(type,id);if(!vf)return;
  vf._bankDone=true;vf._billDone=true;
+ if(type==="Sales"&&!id){/* F8 always opens Item Invoice with Name of Item row,
+   whatever mode was persisted in cfg on this PC (Afia: item ghor-i chilo na) */
+  vf.mode="item";const _cfg=vfCfg();if(_cfg.modes&&_cfg.modes.Sales!=="item"){
+   _cfg.modes={..._cfg.modes,Sales:"item"};vfSetCfg(_cfg)}renderVoucherForm()}
  if(type==="Purchase"&&!id){vf.mode="item";renderVoucherForm()}
  if(type==="Receipt"&&!id){vf.mode="single";
   if(!vf.accountLedger)vf.accountLedger=vfCashBank();renderVoucherForm()}
@@ -4277,7 +4290,11 @@ saveVoucher=function(){syncDom();if(vf)vf._bankDone=true;
 document.addEventListener("input",e=>{
  if(view!=="voucher"||!vf)return;
  if(e.target.matches&&e.target.matches("[data-amt],[data-narr]")){
-  syncDom();const t=document.querySelector(".vch-total");
+  syncDom();
+  /* row Amount live while typing qty/rate (Afia: taka ashe na) */
+  document.querySelectorAll("[data-amtcell]").forEach(td=>{const i=vf.items[+td.dataset.amtcell];
+   if(i){const a=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);td.textContent=a?fmt(a):""}});
+  const t=document.querySelector(".vch-total");
   if(t){const sp=t.querySelectorAll("span");
    if(["Sales","Purchase"].includes(vf.type)&&vf.mode==="item"&&sp.length>1){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
     const units=[...new Set(vf.items.filter(i=>i.item).map(i=>(S.stock[i.item]||{}).unit||""))];
