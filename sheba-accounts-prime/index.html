@@ -341,9 +341,6 @@ const GW_ITEMS=[
  {label:"Day Boo<b>K</b>",fn:"openDayBook()",hk:"D-D"},
  {sec:"UTILITIES"},
  {label:"Ba<b>N</b>king",fn:"go('bankrec')"},
- {label:"Utilities",fn:"go('utilities')"},
- {label:"Delete All Vouchers",fn:"go('utilities')"},
- {label:"Demo Data / Clear Data",fn:"go('utilities')"},
  {sec:"REPORTS"},
  {label:"<b>B</b>alance Sheet",fn:"go('bs')",hk:"D-B"},
  {label:"<b>P</b>rofit &amp; Loss A/c",fn:"go('pl')",hk:"D-P"},
@@ -412,7 +409,7 @@ function viewRatio(){const bal=ledgerBalances("0000-01-01",period.to),mv=periodM
  ${rows.map(x=>`<tr><td>${x[0]}</td><td class="r"><b>${x[1]}</b></td><td class="r">${x[2]}</td></tr>`).join("")}</tbody></table></div>
  <p class="muted mt">Calculated from imported ledger balances for the current period (F2 to change).</p></div>`}
 function companyMenu(){openModal(`<h2>Company (K)</h2>
- ${[["Change Company (F3)","companyModal()"],["Period / Date (F2)","periodModal()"],["Company Data & Backup","go('utilities')"]]
+ ${[["Change Company (F3)","companyModal()"],["Period / Date (F2)","periodModal()"],["Company Data & Backup","dataMenu()"]]
  .map(x=>`<p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();${x[1]}">${x[0]}</button></p>`).join("")}
  <p class="muted">Open company: <b>${esc(company)}</b> • Each company has completely separate data.</p>`)}
 function dataMenu(){openModal(`<h2>Data (Y)</h2>
@@ -424,7 +421,9 @@ function dataMenu(){openModal(`<h2>Data (Y)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewReportHub('verify')">Verify Data</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();viewModule('users')">Users &amp; Permissions</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();document.getElementById('restoreFile').click()">Restore Backup</button></p>
- <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('utilities')">Demo Data / Clear Data</button></p>`)}
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();deleteAllVouchers()">Delete All Vouchers</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();loadDemo()">Load Demo Data</button></p>
+ <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();clearData()">Clear All Data</button></p>`)}
 function exchangeMenu(){openModal(`<h2>Exchange (Z)</h2>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('import')">Import Tally XML</button></p>
  <p><button class="btn2" style="width:100%;text-align:left" onclick="closeModal();go('daysync')">Day-End Sync (Sheba Sales)</button></p>
@@ -1546,34 +1545,10 @@ function importChunk(c,total,existing){
  master("GODOWN",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(name)S.godowns[name]={name,parent:tag(c,"PARENT")}});
  master("UNIT",()=>{const name=attr(c,"NAME")||tag(c,"NAME");if(name)S.units[name]={name}})}
 /* ---------- utilities: backup, export, demo ---------- */
-function viewUtilities(){$("main").innerHTML=head("Utilities","Banking, delete vouchers, backup, restore and demo data for "+company)+`
+function viewUtilities(){$("main").innerHTML=head("Utilities","Banking for "+company)+`
  <div class="grid">
  <div class="card"><h2>Banking</h2><p class="muted">Bank statement import, auto-reconciliation and cheque register.</p>
  <button class="btn" onclick="go('bankrec')">Open Banking</button></div>
- <div class="card"><h2>Delete Vouchers</h2><p class="muted">Delete all vouchers of ${esc(company)} only. Ledgers, groups, stock items and company settings will stay. Take a Backup first.</p>
- <button class="btn-danger" onclick="deleteAllVouchers()">Delete All Vouchers</button></div>
- <div class="card"><h2>Demo Data / Clear Data</h2><p class="muted">Try the software with sample data, or clear all data of ${esc(company)}.</p>
- <p class="row"><button class="btn2" onclick="loadDemo()">Load Demo</button>
- <button class="btn-danger" onclick="clearData()">Clear All Data</button></p></div>
- <div class="card"><h2>Backup</h2><p class="muted">Download full company data as one JSON file. Keep it safe.</p>
- <button class="btn" onclick="backupJSON()">Download Backup</button></div>
- <div class="card"><h2>Restore</h2><p class="muted">Restore replaces current ${esc(company)} data with the backup file.</p>
- <button class="btn2" onclick="document.getElementById('restoreFile').click()">Restore from Backup</button></div>
- <div class="card"><h2>Export Tally XML</h2><p class="muted">Vouchers of current period, importable back into Tally.</p>
- <button class="btn2" onclick="exportXML()">Export Period Vouchers</button></div>
- <div class="card"><h2>Price List (Sheba Sales RP)</h2><p class="muted">Sales Rate auto-fills from the Sheba Sales RP price list. Fetch it here; it also fetches when Apex opens.</p>
- <button class="btn" onclick="apexPriceListModal()">Price List Settings</button></div>
- <div class="card"><h2>Google Drive Backup</h2><p class="muted">Password-encrypted backup to your Google Drive folder, daily 10:00 PM. Hisab stays on this PC.</p>
- <button class="btn" onclick="driveBackupModal()">Drive Backup Settings</button></div>
- <div class="card"><h2>Scheduled Backup</h2><p class="muted" id="schedInfo"></p>
- <button class="btn2" onclick="scheduledBackupModal()">Set Schedule</button></div>
- <div class="card"><h2>JSON Exchange</h2><p class="muted">Export / import masters and vouchers as JSON.</p>
- <p class="row"><button class="btn2" onclick="exportJSONExchange()">Export JSON</button>
- <button class="btn2" onclick="document.getElementById('jsonImpFile').click()">Import JSON</button></p></div>
- <div class="card"><h2>Invoice Templates</h2><p class="muted">Template, logo, watermark and font for invoice print.</p>
- <button class="btn2" onclick="invoiceSettingsModal()">Open Templates</button></div>
- <div class="card"><h2>All Features</h2><p class="muted">Cost centres, budgets, orders, batches, users and more.</p>
- <button class="btn2" onclick="featuresMenu()">Open Feature List</button></div>
  </div>`}
 function download(name,content,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
@@ -2329,7 +2304,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.14";
+const APP_VERSION="2.8.15";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
