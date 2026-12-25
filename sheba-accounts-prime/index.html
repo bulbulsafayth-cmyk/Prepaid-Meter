@@ -547,7 +547,7 @@ function voucherForm(type,id){const v=id?findVoucher(id):null;type=v?v.type:type
  vf={id:id||null,type,date:v?v.date:today(),number:v?v.number:"",party:v?v.party||"":"",
   narration:v?v.narration||"":"",mode,accountLedger:vfDefaultLedger(type),
   fromAcc:vfCashBank(),toAcc:"",items:[],addLines:[],lines:[],parts:[],bills:[],
-  dispatch:(v&&v.dispatch)||{},referenceNo:(v&&v.referenceNo)||"",nameOnReceipt:(v&&v.nameOnReceipt)||"",agstRef:(v&&v.agstRef)||"",newRef:(v&&v.newRef)||"",supplierInvNo:(v&&v.supplierInvNo)||"",supplierInvDate:(v&&v.supplierInvDate)||"",
+  dispatch:(v&&v.dispatch)||{},referenceNo:(v&&v.referenceNo)||"",nameOnReceipt:(v&&v.nameOnReceipt)||"",agstRef:(v&&v.agstRef)||"",newRef:(v&&v.newRef)||"",refDays:(v&&v.refDays)||"",supplierInvNo:(v&&v.supplierInvNo)||"",supplierInvDate:(v&&v.supplierInvDate)||"",
   optional:!!(v&&v.optional),postDated:(v&&v.postDated)||"",reversal:(v&&v.reversal)||"",
   currency:(v&&v.currency)||"BDT",rate:(v&&v.rate)||1,vchTypeCustom:(v&&v.vchTypeCustom)||"",dirty:false,cancelled:!!(v&&v.cancelled)};
  if(v){const partyE=v.entries.find(e=>e.ledger===v.party);
@@ -811,6 +811,9 @@ function vfBuildEntries(){const c=vfCalc(),entries=[];let inventory=[];
   if(c.roundOff)entries.push({ledger:"Round Off",amount:saleSide?c.roundOff:-c.roundOff,bills:[]});
   inventory=vf.items.filter(i=>i.item&&(+i.qty||0)>0).map(i=>{const amt=(+i.qty)*(+i.rate)-(+i.disc||0);
    return{item:i.item,qty:+i.qty,rate:+i.rate,disc:+i.disc||0,amount:(vf.type==="Purchase"||vf.type==="Credit Note")?-amt:amt}});
+ }else if(vf.type==="Purchase"&&vf.mode==="accounting"&&(vf.lines||[]).some(l=>l.ledger&&((+l.dr||0)>0||(+l.cr||0)>0))){
+  for(const l of vf.lines)if(l.ledger&&((+l.dr||0)>0||(+l.cr||0)>0))
+   entries.push({ledger:l.ledger,amount:(+l.cr||0)-(+l.dr||0),bills:l.bills||[]});
  }else if(vf.mode==="accounting"){
   const saleSide=["Sales","Debit Note"].includes(vf.type);
   entries.push({ledger:vf.party,amount:saleSide?-c.partsTotal:c.partsTotal,bills:partyBills(saleSide?-1:1)});
@@ -853,7 +856,7 @@ function saveVoucher(){if(!canDo("edit"))return alert("Your role is view-only.")
   S.stock[i.item]={name:i.item,parent:"",unit:"Pcs",openingQty:0,openingRate:0,openingValue:0};
  const data={type:vf.type,date:vf.date,number:vf.number||String(S.seq),
   party:vf.party||entries[0].ledger,narration:vf.narration,entries,inventory,
-  dispatch:vf.dispatch,referenceNo:vf.referenceNo||"",nameOnReceipt:vf.nameOnReceipt||"",agstRef:vf.agstRef||"",newRef:vf.newRef||"",supplierInvNo:vf.supplierInvNo,supplierInvDate:vf.supplierInvDate,
+  dispatch:vf.dispatch,referenceNo:vf.referenceNo||"",nameOnReceipt:vf.nameOnReceipt||"",agstRef:vf.agstRef||"",newRef:vf.newRef||"",refDays:vf.refDays||"",supplierInvNo:vf.supplierInvNo,supplierInvDate:vf.supplierInvDate,
   optional:!!vf.optional,postDated:vf.postDated||"",reversal:vf.reversal||"",
   currency:vf.currency||"BDT",rate:+vf.rate||1,vchTypeCustom:vf.vchTypeCustom||"",cancelled:!!vf.cancelled};
  const wasNew=!vf.id;
@@ -2139,7 +2142,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.2";
+const APP_VERSION="2.8.3";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -2385,7 +2388,7 @@ function vfSidebar(){const cur=vf.type;
 function vfBottomBar(){const cell=(k,l,fn,grey)=>`<div class="cell${grey?" grey":""}" ${grey?"":`onclick="${fn}"`}><b>${k}</b>: ${l}</div>`;
  return `<div class="bottombar">${cell("Q","Quit","vfQuit()")}<div class="cell"></div><div class="cell"></div>
  ${cell("A","Accept","vfAccept()")}<div class="cell"></div><div class="cell"></div>
- ${cell("D","Delete","vfDelete()",!vf.id)}${cell("X",["Sales","Receipt","Payment","Contra","Journal"].includes(vf.type)?"Cancel":"Cancel Vch","vfCancelVoucher()",!vf.id)}
+ ${cell("D","Delete","vfDelete()",!vf.id)}${cell("X",["Sales","Receipt","Payment","Contra","Journal","Purchase"].includes(vf.type)?"Cancel":"Cancel Vch","vfCancelVoucher()",!vf.id)}
  <div class="cell"></div><div class="cell"></div></div>`}
 function vfAutofill(){const last=[...S.vouchers].filter(v=>v.type===vf.type&&v.id!==vf.id)
   .sort((a,b)=>a.date<b.date?-1:1).pop();
@@ -3462,7 +3465,7 @@ function amt(target,value,extra){return `<input class="inp vf-field r-inp" data-
 
 vfSidebar=function(){const cur=vf.type;
  const it=(k,l,fn,o={})=>`<div class="fbtn${o.grey?" grey":""}${o.on?" on":""}" ${o.grey?"":`onclick="${fn}"`}><span class="key">${k}</span>: ${l}</div>`;
- if(["Sales","Receipt","Payment","Contra","Journal"].includes(cur))return `<aside class="vch-side">
+ if(["Sales","Receipt","Payment","Contra","Journal","Purchase"].includes(cur))return `<aside class="vch-side">
  ${it("F1","Inventory Vouchers","voucherTypePopup()")}
  ${it("F2","Date","periodModal()")}${it("F3","Company","companyModal()")}
  <div class="gap"></div>
@@ -3524,7 +3527,7 @@ renderVoucherForm=function(){if(!vf)return;
  const single=["Contra","Payment","Receipt"].includes(vf.type)&&vf.mode==="single";
  stripTitle(vf.id?"Accounting Voucher Alteration":"Accounting Voucher Creation",company);
  let head="",body="",total="";
- if(isInv){
+ if(isInv&&!(vf.type==="Purchase"&&vf.mode==="accounting")){
   head=(vf.type==="Sales"?`<div class="vch-row vch-refno"><span class="vch-lbl">Reference no.</span><span class="vch-colon">:</span>
    <input class="inp vf-field" value="${esc(vf.referenceNo||"")}" onchange="vf.referenceNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`:"")
   +`<div class="vch-row"><span class="vch-lbl">Party A/c name</span><span class="vch-colon">:</span>
@@ -3560,6 +3563,29 @@ renderVoucherForm=function(){if(!vf)return;
    const units=[...new Set(vf.items.filter(i=>i.item).map(i=>(S.stock[i.item]||{}).unit||""))];
    total=`<span class="tq">${tq?(Number.isInteger(tq)?tq:fmt(tq))+(units.length===1&&units[0]?" "+esc(units[0]):""):""}</span><span>${fmt(c.total)}</span>`}
   else total=`<span></span><span>${fmt(c.total)}</span>`;
+ }else if(vf.type==="Purchase"&&vf.mode==="accounting"){
+  if(!(vf.lines||[]).some(l=>l.ledger)){
+   const amt=vf.parts.reduce((x,y)=>x+(+y.amount||0),0);
+   vf.lines=[{ledger:vf.party||"",dr:"",cr:amt||"",dc:"To"},
+    ...(vf.parts.length&&vf.parts[0].ledger?vf.parts.map(x=>({ledger:x.ledger,dr:x.amount,cr:"",dc:"By"}))
+      :[{ledger:vf.accountLedger||"",dr:amt||"",cr:"",dc:"By"}])]}
+  head=`<div class="vch-row vch-refno"><span class="vch-lbl">Ref.</span><span class="vch-colon">:</span>
+   <input class="inp vf-field" value="${esc(vf.referenceNo||"")}" onchange="vf.referenceNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`;
+  body=`<table class="vch-tbl"><thead><tr><th colspan="2">Particulars</th>
+   <th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
+  ${vf.lines.map((l,ix)=>{const dc=l.dc||((+l.dr||0)>0?"By":"To");l.dc=dc;
+   const cb=(l.ledger&&S.ledgers[l.ledger])?(()=>{const b=ledgerBalanceNow(l.ledger);
+     return `<div class="curbal">Cur Bal: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</div>`})():"";
+   return `<tr><td class="dc"><span style="cursor:pointer" onclick="vfToggleDC(${ix})">${dc}</span></td>
+   <td>${pick("line-"+ix,l.ledger)}${cb}</td>
+   <td class="r">${amt("dr-"+ix,l.dr)}</td><td class="r">${amt("cr-"+ix,l.cr)}</td></tr>`}).join("")}
+  </tbody></table>
+  <div class="vch-row" style="margin-top:10px"><span class="vch-lbl">New Ref</span><span class="vch-colon">:</span>
+   <input class="inp vf-field" data-new-ref="1" style="width:200px" value="${esc(vf.newRef||"")}"
+    onchange="vf.newRef=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)">
+   <input class="inp vf-field" data-ref-days="1" type="number" style="width:70px;margin-left:12px" value="${esc(vf.refDays||"")}"
+    onchange="vf.refDays=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"><span>Days</span></div>`;
+  total=`<span>${fmt(c.dr)}</span><span>${fmt(c.cr)}</span>`;
  }else if(vf.mode==="accounting"&&isInv){
   body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th></tr></thead><tbody>
   ${vf.parts.map((p,ix)=>`<tr><td>${pick("part-"+ix,p.ledger)}</td>
@@ -3744,7 +3770,7 @@ window.vfBillKey=function(e,i){if(e.key!=="Enter")return;e.preventDefault();
 /* Accept? small centre box, Y / Enter = Yes, N / Esc = No */
 vfAccept=function(){const{entries}=vfBuildEntries();
  const dr=entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0);
- openModal(`<div class="prime" style="width:min(300px,92%);text-align:center${["Receipt","Payment","Contra","Journal"].includes(vf.type)?";margin-left:auto;margin-top:auto":""}">
+ openModal(`<div class="prime" style="width:min(300px,92%);text-align:center${["Receipt","Payment","Contra","Journal","Purchase"].includes(vf.type)?";margin-left:auto;margin-top:auto":""}">
  <h2 style="border:0">Accept?</h2>
  <p class="row" style="justify-content:center">
  <button class="btn" id="vfYes" onclick="closeModal();saveVoucher()">Yes</button>
@@ -3963,6 +3989,12 @@ function syncDom(){
  const nr=document.querySelector("[data-new-ref]");if(nr)vf.newRef=nr.value.trim();
  if(vf.type==="Journal"&&vf.newRef){const l=vf.lines.find(x=>x.ledger&&(+x.dr||0)>0);
   if(l)l.bills=[{name:vf.newRef,type:"New Ref",amount:+l.dr,due:""}]}
+ const rd=document.querySelector("[data-ref-days]");if(rd)vf.refDays=rd.value.trim();
+ if(vf.type==="Purchase"&&vf.mode==="accounting"){
+  const sup=vf.lines.find(x=>x.ledger&&(+x.cr||0)>0);if(sup)vf.party=sup.ledger;
+  if(vf.newRef&&sup){let due="";if(+vf.refDays){const d=new Date(vf.date+"T00:00:00");
+    d.setDate(d.getDate()+(+vf.refDays));due=d.toISOString().slice(0,10)}
+   sup.bills=[{name:vf.newRef,type:"New Ref",amount:+sup.cr,due,days:vf.refDays||""}]}}
  if(vf.type==="Receipt"&&vf.agstRef){const l=vf.lines.find(x=>x.ledger&&(+x.cr||0)>0);
   if(l)l.bills=[{name:vf.agstRef,type:"Agst Ref",amount:+l.cr,due:""}]}
  const no=document.querySelector(".vch-nono input");if(no)vf.number=no.value.trim();
@@ -3977,6 +4009,8 @@ renderVoucherForm=function(){blankRows();_render()};
 const _form=voucherForm;
 voucherForm=function(type,id){_form(type,id);if(!vf)return;
  vf._bankDone=true;vf._billDone=true;
+ if(type==="Purchase"&&!id){vf.mode="accounting";vf.lines=[{ledger:"",dr:"",cr:"",dc:"To"},
+  {ledger:vf.accountLedger||"",dr:"",cr:"",dc:"By"}];renderVoucherForm()}
  if(id){const v=findVoucher(id);
   if(v){const partyE=v.entries.find(e=>e.ledger===v.party);
    const others=v.entries.filter(e=>e!==partyE);
@@ -4075,7 +4109,7 @@ document.addEventListener("input",e=>{
    if(vf.type==="Sales"&&vf.mode==="item"&&sp.length>1){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
     const units=[...new Set(vf.items.filter(i=>i.item).map(i=>(S.stock[i.item]||{}).unit||""))];
     sp[0].textContent=tq?(Number.isInteger(tq)?tq:fmt(tq))+(units.length===1&&units[0]?" "+units[0]:""):"";sp[1].textContent=fmt(vfGrandTotal())}
-   else if(["Receipt","Journal"].includes(vf.type)&&sp.length>1){const c=vfCalc();sp[0].textContent=fmt(c.dr);sp[1].textContent=fmt(c.cr)}
+   else if((["Receipt","Journal"].includes(vf.type)||(vf.type==="Purchase"&&vf.mode==="accounting"))&&sp.length>1){const c=vfCalc();sp[0].textContent=fmt(c.dr);sp[1].textContent=fmt(c.cr)}
    else t.textContent=fmt(vfGrandTotal())}
  }
 },true);
