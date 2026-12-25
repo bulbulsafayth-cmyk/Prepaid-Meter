@@ -547,7 +547,7 @@ function voucherForm(type,id){const v=id?findVoucher(id):null;type=v?v.type:type
  vf={id:id||null,type,date:v?v.date:today(),number:v?v.number:"",party:v?v.party||"":"",
   narration:v?v.narration||"":"",mode,accountLedger:vfDefaultLedger(type),
   fromAcc:vfCashBank(),toAcc:"",items:[],addLines:[],lines:[],parts:[],bills:[],
-  dispatch:(v&&v.dispatch)||{},referenceNo:(v&&v.referenceNo)||"",nameOnReceipt:(v&&v.nameOnReceipt)||"",agstRef:(v&&v.agstRef)||"",newRef:(v&&v.newRef)||"",refDays:(v&&v.refDays)||"",supplierInvNo:(v&&v.supplierInvNo)||"",supplierInvDate:(v&&v.supplierInvDate)||"",
+  dispatch:(v&&v.dispatch)||{},referenceNo:(v&&v.referenceNo)||"",nameOnReceipt:(v&&v.nameOnReceipt)||"",agstRef:(v&&v.agstRef)||"",newRef:(v&&v.newRef)||"",refDays:(v&&v.refDays)||"",supplierInvNo:(v&&v.supplierInvNo)||"",supplierInvDate:(v&&v.supplierInvDate)||"",originalInvNo:(v&&v.originalInvNo)||"",originalInvDate:(v&&v.originalInvDate)||"",
   optional:!!(v&&v.optional),postDated:(v&&v.postDated)||"",reversal:(v&&v.reversal)||"",
   currency:(v&&v.currency)||"BDT",rate:(v&&v.rate)||1,vchTypeCustom:(v&&v.vchTypeCustom)||"",dirty:false,cancelled:!!(v&&v.cancelled)};
  if(v){const partyE=v.entries.find(e=>e.ledger===v.party);
@@ -856,7 +856,7 @@ function saveVoucher(){if(!canDo("edit"))return alert("Your role is view-only.")
   S.stock[i.item]={name:i.item,parent:"",unit:"Pcs",openingQty:0,openingRate:0,openingValue:0};
  const data={type:vf.type,date:vf.date,number:vf.number||String(S.seq),
   party:vf.party||entries[0].ledger,narration:vf.narration,entries,inventory,
-  dispatch:vf.dispatch,referenceNo:vf.referenceNo||"",nameOnReceipt:vf.nameOnReceipt||"",agstRef:vf.agstRef||"",newRef:vf.newRef||"",refDays:vf.refDays||"",supplierInvNo:vf.supplierInvNo,supplierInvDate:vf.supplierInvDate,
+  dispatch:vf.dispatch,referenceNo:vf.referenceNo||"",nameOnReceipt:vf.nameOnReceipt||"",agstRef:vf.agstRef||"",newRef:vf.newRef||"",refDays:vf.refDays||"",supplierInvNo:vf.supplierInvNo,supplierInvDate:vf.supplierInvDate,originalInvNo:vf.originalInvNo||"",originalInvDate:vf.originalInvDate||"",
   optional:!!vf.optional,postDated:vf.postDated||"",reversal:vf.reversal||"",
   currency:vf.currency||"BDT",rate:+vf.rate||1,vchTypeCustom:vf.vchTypeCustom||"",cancelled:!!vf.cancelled};
  const wasNew=!vf.id;
@@ -2142,7 +2142,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.3";
+const APP_VERSION="2.8.4";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -3519,35 +3519,37 @@ vfBottomBar=function(){const cell=(k,l,fn,grey)=>`<div class="cell${grey?" grey"
 
 renderVoucherForm=function(){if(!vf)return;
  const c=vfCalc(),cfg=vfCfg(),isInv=INV.includes(vf.type);
- if(vf.type==="Receipt"&&(vf.mode==="single"||((vf.parts||[]).some(x=>x.ledger&&+x.amount)&&!(vf.lines||[]).some(x=>x.ledger&&((+x.dr||0)>0||(+x.cr||0)>0))))){vf.mode="double";
-  const acc=vf.accountLedger||vfCashBank();
-  const pr=(vf.parts||[]).filter(x=>x.ledger);
-  vf.lines=[{ledger:acc,dr:(pr[0]||{}).amount||"",cr:"",dc:"By"},
-   ...(pr.length?pr.map(x=>({ledger:x.ledger,dr:"",cr:x.amount,dc:"To"})):[{ledger:"",dr:"",cr:"",dc:"To"}])]}
  const single=["Contra","Payment","Receipt"].includes(vf.type)&&vf.mode==="single";
  stripTitle(vf.id?"Accounting Voucher Alteration":"Accounting Voucher Creation",company);
  let head="",body="",total="";
  if(isInv&&!(vf.type==="Purchase"&&vf.mode==="accounting")){
   head=(vf.type==="Sales"?`<div class="vch-row vch-refno"><span class="vch-lbl">Reference no.</span><span class="vch-colon">:</span>
-   <input class="inp vf-field" value="${esc(vf.referenceNo||"")}" onchange="vf.referenceNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`:"")
-  +`<div class="vch-row"><span class="vch-lbl">Party A/c name</span><span class="vch-colon">:</span>
-   <span>${pick("party",vf.party)}</span></div>${balLine(vf.party)}`;
-  if(vf.type==="Purchase"||vf.type==="Debit Note")
+   <input class="inp vf-field" value="${esc(vf.referenceNo||"")}" onchange="vf.referenceNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`:"");
+  if(vf.type==="Purchase")
    head+=`<div class="vch-row"><span class="vch-lbl">Supplier Invoice No.</span><span class="vch-colon">:</span>
-    <input class="inp vf-field" style="width:200px" value="${esc(vf.supplierInvNo||"")}"
+    <input class="inp vf-field" data-supplier-inv-no="1" style="width:200px" value="${esc(vf.supplierInvNo||"")}"
      onchange="vf.supplierInvNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)">
     <span class="vch-lbl" style="width:70px;margin-left:30px">Date</span><span class="vch-colon">:</span>
-    <input class="inp vf-field" style="width:110px" value="${vf.supplierInvDate?fmtDate(vf.supplierInvDate):""}"
+    <input class="inp vf-field" data-supplier-inv-date="1" style="width:110px" value="${vf.supplierInvDate?fmtDate(vf.supplierInvDate):""}"
      onchange="vf.supplierInvDate=vfParseDate(this.value)||'';vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`;
+  if(["Credit Note","Debit Note"].includes(vf.type))
+   head+=`<div class="vch-row"><span class="vch-lbl">Original Invoice No.</span><span class="vch-colon">:</span>
+    <input class="inp vf-field" data-original-inv-no="1" style="width:200px" value="${esc(vf.originalInvNo||"")}"
+     onchange="vf.originalInvNo=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)">
+    <span class="vch-lbl" style="width:110px;margin-left:30px">Original Invoice Date</span><span class="vch-colon">:</span>
+    <input class="inp vf-field" data-original-inv-date="1" style="width:110px" value="${vf.originalInvDate?fmtDate(vf.originalInvDate):""}"
+     onchange="vf.originalInvDate=vfParseDate(this.value)||'';vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`;
+  head+=`<div class="vch-row"><span class="vch-lbl">Party A/c name</span><span class="vch-colon">:</span>
+   <span>${pick("party",vf.party)}</span></div>${balLine(vf.party)}`;
  }
  if(vf.mode==="item"&&isInv){
   const lbl=(vf.type==="Sales"||vf.type==="Credit Note")?"Sales ledger":"Purchase ledger";
   head+=`<div class="vch-row"><span class="vch-lbl">${lbl}</span><span class="vch-colon">:</span>
    <span>${pick("accountLedger",vf.accountLedger)}</span></div>`;
-  const disc=vf.type!=="Sales";
+  const disc=["Credit Note","Debit Note"].includes(vf.type);
   if(!vf.items.length)vf.items=[{item:"",qty:"",rate:"",disc:""}];
   if(!vf.addLines.length)vf.addLines=[{ledger:"",amount:"",percent:""}];
-  body=`<table class="vch-tbl"><colgroup><col><col style="width:112px"><col style="width:112px"><col style="width:48px">${disc?'<col style="width:92px">':""}<col style="width:152px"></colgroup><thead><tr><th>${vf.type==="Sales"?"Name of Item":"Particulars"}</th><th class="r">Quantity</th>
+  body=`<table class="vch-tbl"><colgroup><col><col style="width:112px"><col style="width:112px"><col style="width:48px">${disc?'<col style="width:92px">':""}<col style="width:152px"></colgroup><thead><tr><th>Name of Item</th><th class="r">Quantity</th>
    <th class="r">Rate</th><th>per</th>${disc?'<th class="r">Disc.</th>':""}<th class="r">Amount</th></tr></thead><tbody>
   ${vf.items.map((i,ix)=>{const a=(+i.qty||0)*(+i.rate||0)-(+i.disc||0);
    return `<tr><td>${pick("item-"+ix,i.item,"item")}${i.item?`<div class="onh">${fmt(stockOnHand(i.item))} ${esc((S.stock[i.item]||{}).unit||"")}</div>`:""}</td>
@@ -3559,7 +3561,7 @@ renderVoucherForm=function(){if(!vf)return;
    <td class="r">${amt("addpct-"+ix,a.percent)}</td><td>${a.percent?"%":""}</td>${disc?"<td></td>":""}
    <td class="r">${amt("addamt-"+ix,a.percent?Math.round(a._amt*100)/100:a.amount)}</td></tr>`).join("")}
   </tbody></table>`;
-  if(vf.type==="Sales"){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
+  if(["Sales","Purchase"].includes(vf.type)){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
    const units=[...new Set(vf.items.filter(i=>i.item).map(i=>(S.stock[i.item]||{}).unit||""))];
    total=`<span class="tq">${tq?(Number.isInteger(tq)?tq:fmt(tq))+(units.length===1&&units[0]?" "+esc(units[0]):""):""}</span><span>${fmt(c.total)}</span>`}
   else total=`<span></span><span>${fmt(c.total)}</span>`;
@@ -3596,24 +3598,31 @@ renderVoucherForm=function(){if(!vf)return;
   const accTarget=vf.type==="Contra"?"toAcc":"accountLedger";
   head=(vf.type==="Contra"?`<div class="vch-row" style="justify-content:center"><span>Voucher class: <b>Not Applicable</b></span></div>`:"")
   +`<div class="vch-row"><span class="vch-lbl">Account</span><span class="vch-colon">:</span>
-   <span>${pick(accTarget,accName)}</span></div>${balLine(accName,["Payment","Contra"].includes(vf.type)?"Cur Bal":undefined)}`;
+   <span>${pick(accTarget,accName)}</span></div>${balLine(accName,["Payment","Contra","Receipt"].includes(vf.type)?"Cur Bal":undefined)}`;
   if(vf.type==="Contra"&&(!vf.parts.length||!vf.parts[0].ledger))
    vf.parts=[{ledger:vf.fromAcc||"",amount:(vf.parts[0]||{}).amount||""}];
   if(!vf.parts.length)vf.parts=[{ledger:"",amount:""}];
   body=`<table class="vch-tbl"><thead><tr><th>Particulars</th><th class="r">Amount</th></tr></thead><tbody>
-  ${vf.parts.map((p,ix)=>{const cb=(["Payment","Contra"].includes(vf.type)&&p.ledger&&S.ledgers[p.ledger])?(()=>{const b=ledgerBalanceNow(p.ledger);
+  ${vf.parts.map((p,ix)=>{const cb=(["Payment","Contra","Receipt"].includes(vf.type)&&p.ledger&&S.ledgers[p.ledger])?(()=>{const b=ledgerBalanceNow(p.ledger);
      return `<div class="curbal">Cur Bal: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</div>`})():"";
    return `<tr><td>${pick("part-"+ix,p.ledger)}${cb}</td>
-   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`}).join("")}</tbody></table>`;
+   <td class="r">${amt("partamt-"+ix,p.amount)}</td></tr>`}).join("")}</tbody></table>`+(vf.type==="Receipt"?`
+  <div class="vch-row" style="margin-top:10px"><span class="vch-lbl">Agst Ref</span><span class="vch-colon">:</span>
+   <input class="inp vf-field" data-agst-ref="1" style="width:260px" value="${esc(vf.agstRef||"")}"
+    onchange="vf.agstRef=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>
+  <div class="vch-row"><span class="vch-lbl">Name on Receipt</span><span class="vch-colon">:</span>
+   <input class="inp vf-field" data-name-on-receipt="1" style="width:340px" value="${esc(vf.nameOnReceipt||"")}"
+    onchange="vf.nameOnReceipt=this.value;vfDirty()" onkeydown="vfFieldKey(event,this)"></div>`:"");
   total=`<span></span><span>${fmt(c.partsTotal)}</span>`;
- }else{ /* Journal / Double Entry / As Voucher : By-To Particulars Debit Credit */
+ }else{ /* Journal / Double Entry / As Voucher : Particulars Debit Credit */
   if(!vf.lines.length)vf.lines=[{ledger:"",dr:"",cr:"",dc:"By"}];
   body=`<table class="vch-tbl"><thead><tr><th colspan="2">Particulars</th>
    <th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
   ${vf.lines.map((l,ix)=>{const dc=l.dc||((+l.dr||0)>0?"By":"To");l.dc=dc;
    const cb=(["Receipt","Journal"].includes(vf.type)&&l.ledger&&S.ledgers[l.ledger])?(()=>{const b=ledgerBalanceNow(l.ledger);
      return `<div class="curbal">Cur Bal: ${fmt(Math.abs(b))} ${b<0?"Dr":"Cr"}</div>`})():"";
-   return `<tr><td class="dc"><span style="cursor:pointer" onclick="vfToggleDC(${ix})">${dc}</span></td>
+   const dcLbl=vf.type==="Journal"?(dc==="By"?"Dr":"Cr"):dc;
+   return `<tr><td class="dc"><span style="cursor:pointer" onclick="vfToggleDC(${ix})">${dcLbl}</span></td>
    <td>${pick("line-"+ix,l.ledger)}${cb}</td>
    <td class="r">${amt("dr-"+ix,l.dr)}</td><td class="r">${amt("cr-"+ix,l.cr)}</td></tr>`}).join("")}
   </tbody></table>`+(vf.type==="Journal"?`
@@ -3985,6 +3994,10 @@ function syncDom(){
  const narr=document.querySelector("[data-narr]");if(narr)vf.narration=narr.value;
  const ref=document.querySelector(".vch-refno input");if(ref)vf.referenceNo=ref.value.trim();
  const nor=document.querySelector("[data-name-on-receipt]");if(nor)vf.nameOnReceipt=nor.value.trim();
+ const sin=document.querySelector("[data-supplier-inv-no]");if(sin)vf.supplierInvNo=sin.value.trim();
+ const sid=document.querySelector("[data-supplier-inv-date]");if(sid&&window.vfParseDate)vf.supplierInvDate=vfParseDate(sid.value)||"";
+ const oin=document.querySelector("[data-original-inv-no]");if(oin)vf.originalInvNo=oin.value.trim();
+ const oid=document.querySelector("[data-original-inv-date]");if(oid&&window.vfParseDate)vf.originalInvDate=vfParseDate(oid.value)||"";
  const ag=document.querySelector("[data-agst-ref]");if(ag)vf.agstRef=ag.value.trim();
  const nr=document.querySelector("[data-new-ref]");if(nr)vf.newRef=nr.value.trim();
  if(vf.type==="Journal"&&vf.newRef){const l=vf.lines.find(x=>x.ledger&&(+x.dr||0)>0);
@@ -3995,8 +4008,11 @@ function syncDom(){
   if(vf.newRef&&sup){let due="";if(+vf.refDays){const d=new Date(vf.date+"T00:00:00");
     d.setDate(d.getDate()+(+vf.refDays));due=d.toISOString().slice(0,10)}
    sup.bills=[{name:vf.newRef,type:"New Ref",amount:+sup.cr,due,days:vf.refDays||""}]}}
- if(vf.type==="Receipt"&&vf.agstRef){const l=vf.lines.find(x=>x.ledger&&(+x.cr||0)>0);
-  if(l)l.bills=[{name:vf.agstRef,type:"Agst Ref",amount:+l.cr,due:""}]}
+ if(vf.type==="Receipt"&&vf.agstRef){
+  if(vf.mode==="single"){const tot=vf.parts.reduce((t,x)=>t+(+x.amount||0),0);
+   vf.bills=[{name:vf.agstRef,type:"Agst Ref",amount:tot,due:""}]}
+  else{const l=vf.lines.find(x=>x.ledger&&(+x.cr||0)>0);
+   if(l)l.bills=[{name:vf.agstRef,type:"Agst Ref",amount:+l.cr,due:""}]}}
  const no=document.querySelector(".vch-nono input");if(no)vf.number=no.value.trim();
  const dt=document.querySelector(".vch-datebox input");
  if(dt&&window.vfParseDate){const p=vfParseDate(dt.value);if(p)vf.date=p}
@@ -4009,8 +4025,9 @@ renderVoucherForm=function(){blankRows();_render()};
 const _form=voucherForm;
 voucherForm=function(type,id){_form(type,id);if(!vf)return;
  vf._bankDone=true;vf._billDone=true;
- if(type==="Purchase"&&!id){vf.mode="accounting";vf.lines=[{ledger:"",dr:"",cr:"",dc:"To"},
-  {ledger:vf.accountLedger||"",dr:"",cr:"",dc:"By"}];renderVoucherForm()}
+ if(type==="Purchase"&&!id){vf.mode="item";renderVoucherForm()}
+ if(type==="Receipt"&&!id){vf.mode="single";
+  if(!vf.accountLedger)vf.accountLedger=vfCashBank();renderVoucherForm()}
  if(id){const v=findVoucher(id);
   if(v){const partyE=v.entries.find(e=>e.ledger===v.party);
    const others=v.entries.filter(e=>e!==partyE);
@@ -4106,7 +4123,7 @@ document.addEventListener("input",e=>{
  if(e.target.matches&&e.target.matches("[data-amt],[data-narr]")){
   syncDom();const t=document.querySelector(".vch-total");
   if(t){const sp=t.querySelectorAll("span");
-   if(vf.type==="Sales"&&vf.mode==="item"&&sp.length>1){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
+   if(["Sales","Purchase"].includes(vf.type)&&vf.mode==="item"&&sp.length>1){const tq=vf.items.reduce((x,i)=>x+(+i.qty||0),0);
     const units=[...new Set(vf.items.filter(i=>i.item).map(i=>(S.stock[i.item]||{}).unit||""))];
     sp[0].textContent=tq?(Number.isInteger(tq)?tq:fmt(tq))+(units.length===1&&units[0]?" "+units[0]:""):"";sp[1].textContent=fmt(vfGrandTotal())}
    else if((["Receipt","Journal"].includes(vf.type)||(vf.type==="Purchase"&&vf.mode==="accounting"))&&sp.length>1){const c=vfCalc();sp[0].textContent=fmt(c.dr);sp[1].textContent=fmt(c.cr)}
