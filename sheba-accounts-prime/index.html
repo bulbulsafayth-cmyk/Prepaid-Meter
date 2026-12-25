@@ -2338,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.18";
+const APP_VERSION="2.8.19";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -4875,5 +4875,104 @@ voucherForm=function(type,id){_form(type,id);if(!vf||id)return;
    :".vch-body .vf-field";
   const el=document.querySelector(sel);
   if(el){el.focus();el.select&&el.select()}},60)};
+})();
+</script>
+<script>
+/* ===== v2.8.19 Receipt live Cur Bal + compact boxes + no extra row (Afia) =====
+   Cur Bal shows projected balance after this entry, live as Amount changes.
+   Receipt: one Particulars only, Amount Enter -> Account (she enters
+   individually). Existing multi-line Receipt edit still shows/saves lines.
+   Payment/Contra keep multi-line blank row. */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.vch-tbl.compact-parts{width:min(660px,100%)}
+.vch-tbl.compact-lines{width:min(880px,100%)}
+.vch-tbl [data-target^="part-"],.vch-tbl [data-target^="line-"]{width:min(340px,100%)!important;max-width:340px!important}
+.vch-tbl [data-amt^="partamt-"],.vch-tbl [data-amt^="dr-"],.vch-tbl [data-amt^="cr-"]{width:150px!important;max-width:150px!important;text-align:right}
+.vch-tbl.compact-parts th:last-child,.vch-tbl.compact-parts td:last-child{width:180px}
+.curbal .after-entry{color:#2f6fb2;font-weight:600}
+`;document.head.appendChild(st);
+const INV2=["Sales","Purchase","Credit Note","Debit Note"];
+function partsTotal(){return (vf.parts||[]).reduce((s,p)=>s+(p.ledger?(+p.amount||0):0),0)}
+function deltaFor(role){
+ if(!vf||!role)return 0;
+ if(role==="party"){const t=(typeof vfGrandTotal==="function")?vfGrandTotal():0;
+  return ["Sales","Debit Note"].includes(vf.type)?-t:t}
+ if(role==="account"){const t=partsTotal();
+  return vf.type==="Payment"?t:-t}
+ let m=role.match(/^part-(\d+)$/);
+ if(m){const p=vf.parts[+m[1]];if(!p||!p.ledger)return 0;
+  return vf.type==="Payment"?-(+p.amount||0):(+p.amount||0)}
+ m=role.match(/^line-(\d+)$/);
+ if(m){const l=vf.lines[+m[1]];if(!l||!l.ledger)return 0;
+  return -(+l.dr||0)+(+l.cr||0)}
+ return 0}
+function oldEffect(name){
+ if(!vf||!vf.id||typeof findVoucher!=="function")return 0;
+ const v=findVoucher(vf.id);if(!v)return 0;
+ return v.entries.filter(e=>e.ledger===name).reduce((s,e)=>s+e.amount,0)}
+function ledgerFor(role){
+ if(role==="party")return vf.party||"";
+ if(role==="account")return vf.type==="Contra"?(vf.toAcc||""):(vf.accountLedger||"");
+ let m=role.match(/^part-(\d+)$/);if(m)return (vf.parts[+m[1]]||{}).ledger||"";
+ m=role.match(/^line-(\d+)$/);if(m)return (vf.lines[+m[1]]||{}).ledger||"";
+ return ""}
+function rolesInOrder(){
+ const single=["Contra","Payment","Receipt"].includes(vf.type)&&vf.mode==="single";
+ if(INV2.includes(vf.type)&&!(vf.type==="Purchase"&&vf.mode==="accounting"))
+  return ["party"];
+ if(vf.type==="Purchase"&&vf.mode==="accounting")
+  return vf.lines.map((l,ix)=>l.ledger?"line-"+ix:null).filter(Boolean);
+ if(single){
+  const parts=vf.parts.map((p,ix)=>p.ledger?"part-"+ix:null).filter(Boolean);
+  return vf.type==="Receipt"?parts.concat(["account"]):["account"].concat(parts)}
+ if(["Receipt","Journal"].includes(vf.type))
+  return vf.lines.map((l,ix)=>l.ledger?"line-"+ix:null).filter(Boolean);
+ return []}
+window.vfUpdateProjBal=function(){
+ if(!vf)return;
+ document.querySelectorAll(".vch-body .curbal[data-proj-role]").forEach(el=>{
+  const role=el.dataset.projRole,name=ledgerFor(role);
+  if(!name||!S.ledgers[name])return;
+  const base=ledgerBalanceNow(name)-oldEffect(name);
+  const d=deltaFor(role),b=base+d;
+  const label=role==="party"?"Current balance":"Cur Bal";
+  const amt=b===0?"0.00":fmt(Math.abs(b))+" "+(b<0?"Dr":"Cr");
+  el.innerHTML=label+" : "+amt+(d!==0?' <span class="after-entry">(after entry)</span>':"");
+ })};
+function postProcess(){
+ if(!vf)return;
+ /* Receipt: no trailing blank Particulars row */
+ if(vf.type==="Receipt"&&vf.mode==="single"){
+  while(vf.parts.length>1&&!vf.parts[vf.parts.length-1].ledger)vf.parts.pop();
+  if(vf.parts.some(p=>p.ledger))
+   document.querySelectorAll('.vch-tbl [data-target^="part-"]').forEach(el=>{
+    if(!el.value.trim()){const tr=el.closest("tr");if(tr)tr.remove()}})}
+ document.querySelectorAll(".vch-tbl").forEach(t=>{
+  if(t.querySelector('[data-amt^="partamt-"]'))t.classList.add("compact-parts");
+  else if(t.querySelector('[data-amt^="dr-"],[data-amt^="cr-"]'))t.classList.add("compact-lines")});
+ const roles=rolesInOrder();
+ const els=[...document.querySelectorAll(".vch-body .curbal")];
+ els.forEach((el,ix)=>{if(roles[ix])el.dataset.projRole=roles[ix]});
+ vfUpdateProjBal()}
+const _render19=renderVoucherForm;
+renderVoucherForm=function(){_render19();postProcess()};
+document.addEventListener("input",e=>{
+ if(typeof view!=="undefined"&&view!=="voucher")return;
+ if(!vf)return;
+ if(e.target.matches&&e.target.matches("[data-amt]"))
+  setTimeout(vfUpdateProjBal,0)},true);
+const _key19=vfFieldKey;
+vfFieldKey=function(e,el){
+ if(e.key==="Enter"&&vf&&vf.type==="Receipt"&&vf.mode==="single"
+    &&el.dataset&&/^partamt-\d+$/.test(el.dataset.amt||"")){
+  e.preventDefault();
+  if(window.vfSyncDom)vfSyncDom();
+  vfPickState=null;
+  renderVoucherForm();
+  setTimeout(()=>{const a=document.querySelector('[data-target="accountLedger"]');
+   if(a){a.focus();a.select&&a.select()}},40);
+  return}
+ _key19(e,el)};
 })();
 </script>
