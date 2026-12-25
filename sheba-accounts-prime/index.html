@@ -505,11 +505,22 @@ function dhakaToday(){try{return new Intl.DateTimeFormat("en-CA",
    F2 or the From-To boxes then choose any other date/period. */
 function openDayBook(){const t=dhakaToday();
  dbFilter={from:t,to:t,q:"",type:""};go("daybook")}
+/* Day Book order (Afia 2026-12-25): Contra, Payment, Journal, Receipt,
+   Sales, Purchase on top; other types after, grouped by type.
+   Within a type: date, then voucher number. */
+const DB_TYPE_ORDER={"Contra":0,"Payment":1,"Journal":2,"Receipt":3,"Sales":4,"Purchase":5};
+function dayBookSort(list){return list.sort((a,b)=>{
+ const oa=a.type in DB_TYPE_ORDER?DB_TYPE_ORDER[a.type]:6;
+ const ob=b.type in DB_TYPE_ORDER?DB_TYPE_ORDER[b.type]:6;
+ if(oa!==ob)return oa-ob;
+ if(oa===6&&a.type!==b.type)return a.type<b.type?-1:1;
+ if(a.date!==b.date)return a.date<b.date?-1:1;
+ return String(a.number||"").localeCompare(String(b.number||""),undefined,{numeric:true})})}
 function viewDayBook(){if(!dbFilter.from){const t=dhakaToday();
  dbFilter={from:t,to:t,q:"",type:""}};
  const list=S.vouchers.filter(v=>v.date>=dbFilter.from&&v.date<=dbFilter.to&&(!dbFilter.type||v.type===dbFilter.type)&&
-  (!dbFilter.q||JSON.stringify(v).toLowerCase().includes(dbFilter.q.toLowerCase())))
-  .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  (!dbFilter.q||JSON.stringify(v).toLowerCase().includes(dbFilter.q.toLowerCase())));
+ dayBookSort(list);
  $("main").innerHTML=head("Day Book",list.length.toLocaleString()+" vouchers")+`
  <div class="card mb"><div class="row">
  <label>From <input type="date" class="inp" style="width:auto" value="${dbFilter.from}" onchange="dbFilter.from=this.value;go('daybook')"></label>
@@ -2057,7 +2068,7 @@ async function importJSONExchange(input){const f=input.files[0];if(!f)return;
   audit("Import JSON",added+" vouchers, "+dup+" duplicates");save();go("trial");
   alert("JSON import complete: "+added+" vouchers added, "+dup+" duplicates skipped.")}
  catch(e){alert("Could not import JSON: "+e.message)}input.value=""}
-function exportExcelCSV(){const list=S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to);
+function exportExcelCSV(){const list=dayBookSort(S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to));
  const csv="Date,Type,Number,Party,Narration,Debit\n"+list.map(v=>[v.date,v.type,v.number||"",v.party||"",v.narration||"",
   v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0)].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
  download(company.replace(/\s+/g,"-")+"-DayBook.csv",csv,"text/csv");audit("Export Excel CSV",list.length+" vouchers");save()}
@@ -2327,7 +2338,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.16";
+const APP_VERSION="2.8.17";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
