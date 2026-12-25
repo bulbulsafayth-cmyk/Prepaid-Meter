@@ -1523,30 +1523,52 @@ function syncPlan(x){const v=x.voucher||{},k=syncKind(v),amt=+v.amount||0;
    cr(retail,total,'Sundry Debtors')],
    (v.narration||'Due collection')+' ('+(v.entries||0)+' entries'+(+v.cheque_new>0?', new cheque ৳ '+fmt(v.cheque_new)+' — no cash entry (already counted as cash at Sales)':'')+')')}
  if(k==='Journal'||v.apex_type==='Journal'||/JN\d/i.test(String(v.voucher_no||x.voucher_no||''))){
-  /* TPP Journal (02-Dec-FL): Dr Discount Allowed / Cr Retailer-Brand, per
-     retailer+brand, so net retailer due = due only. Parse lines[] in the
-     shapes Sheba Sales may send; fall back to debit/credit ledgers. */
+  /* TPP Journal (02-Dec-FL, Afia correction): Dr is NOT Discount Allowed —
+     brand-wise Trade Promotion ledger, exact payload debit_ledger name
+     (Masters e.g. Vivo Trade Promotion(Payable), OPPO Trade Promotion(Payable),
+     Nokia Trade Promotion(Payable), ZTE Trade Promotion Payable,
+     Samsung Trade Promotion Payable; parent Indirect Expenses).
+     Cr Retailer-Brand, so net retailer due = due only. Plain
+     "<Brand> Trade Promotion" maps to the existing (Payable)/Payable ledger
+     instead of creating a duplicate. Discount Allowed only as last fallback
+     when no brand ledger is given/found, with a Preview warning flag. */
+  const tpResolve=raw=>{const name=String(raw||'').trim();if(!name)return null;
+   const cands=[name,name+'(Payable)',name+' Payable'];
+   for(const c of cands)for(const n in S.ledgers)if(n.toLowerCase()===c.toLowerCase())return n;
+   return name};
+  const debitName=tpResolve(v.debit_ledger)||(v.brand?tpResolve(String(v.brand).trim()+' Trade Promotion'):null);
+  const tpParent=name=>/receivable/i.test(name)?'Indirect Incomes':'Indirect Expenses';
   let entries=[];
   if(Array.isArray(v.lines))for(const ln of v.lines){if(!ln)continue;
-   const name=ln.ledger||ln.name||ln.ledger_name;if(!name)continue;
+   let name=ln.ledger||ln.name||ln.ledger_name;if(!name)continue;
    const d=+(ln.debit??ln.dr??0)||0,c=+(ln.credit??ln.cr??0)||0;
-   if(d>0)entries.push(dr(name,d,name==='Discount Allowed'?'Indirect Expenses':'Sundry Debtors'));
+   const isDr=d>0||/^(dr|debit|d)$/i.test(String(ln.side||ln.type||ln.dc||''));
+   if(isDr&&debitName&&(name==='Discount Allowed'||/trade promotion/i.test(name)))name=debitName;
+   else if(isDr&&/trade promotion/i.test(name))name=tpResolve(name);
+   if(d>0)entries.push(dr(name,d,tpParent(name)));
    else if(c>0)entries.push(cr(name,c,'Sundry Debtors'));
    else{const a=+ln.amount||0,side=String(ln.side||ln.type||ln.dc||'').toLowerCase();
-    if(a>0&&/^(dr|debit|d)$/.test(side))entries.push(dr(name,a,name==='Discount Allowed'?'Indirect Expenses':'Sundry Debtors'));
+    if(a>0&&/^(dr|debit|d)$/.test(side))entries.push(dr(name,a,tpParent(name)));
     else if(a>0&&/^(cr|credit|c)$/.test(side))entries.push(cr(name,a,'Sundry Debtors'))}}
   if(!entries.length){const tppAmt=amt||+v.tpp||0;
-   entries=[dr(v.debit_ledger||'Discount Allowed',tppAmt,'Indirect Expenses'),
+   entries=[dr(debitName||'Discount Allowed',tppAmt,'Indirect Expenses'),
     cr(v.credit_ledger||retail,tppAmt,'Sundry Debtors')]}
   const total=entries.filter(e=>e.amount<0).reduce((t,e)=>t-e.amount,0);
-  return plan('Journal','Journal',retail,total||amt,entries,
-   v.narration||('TPP Journal — '+retail))}
+  const p=plan('Journal','Journal',retail,total||amt,entries,
+   v.narration||('TPP Journal — '+retail));
+  const drNames=p.entries.filter(e=>e.amount<0).map(e=>e.ledger);
+  if(drNames.includes('Discount Allowed'))
+   p.flags=[...new Set([...(p.flags||[]),'Discount Allowed (TPP brand Trade Promotion ledger missing — check)'])];
+  else for(const n of drNames)if(/trade promotion/i.test(n)&&!S.ledgers[n])
+   p.flags=[...new Set([...(p.flags||[]),n])];
+  return p}
  /* generic fallback: explicit debit/credit ledgers */
  if(v.debit_ledger&&v.credit_ledger&&amt>0)
   return plan(k||'Voucher','Journal',retail,amt,[dr(v.debit_ledger,amt),cr(v.credit_ledger,amt)],v.narration);
  return plan(k||'Voucher','Journal',retail,amt,[],v.narration)}
 function syncParent(l,p){if(p&&p.parents&&p.parents[l])return p.parents[l];
  if(l==='Cash')return'Cash-in-hand';if(/bank/i.test(l))return'Bank Accounts';
+ if(/trade promotion/i.test(l))return/receivable/i.test(l)?'Indirect Incomes':'Indirect Expenses';
  if(l==='Discount Allowed'||/expense|transport|salary|rent|charge/i.test(l))return'Indirect Expenses';
  if(/^Sales/i.test(l))return'Sales Accounts';return'Sundry Debtors'}
 
@@ -2483,7 +2505,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.31";
+const APP_VERSION="2.8.32";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
