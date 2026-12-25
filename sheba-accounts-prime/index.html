@@ -2445,7 +2445,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.27";
+const APP_VERSION="2.8.28";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
@@ -5529,5 +5529,107 @@ voucherForm=function(type,id){_form26(type,id);if(!vf)return;
 const _bar27=vfBottomBar;
 vfBottomBar=function(){let h=_bar27();
  return h.replace("<b>X</b>: Cancel</div>","<b>X</b>: Cancel Vch</div>")};
+})();
+</script>
+
+<script>
+/* ===== v2.8.28 Contra direction = Afia habit (Tally) =====
+   Uporer Account = jekhan theke taka ber hobe (Credit, kombe),
+   nicher Particulars = jekhane taka dhukbe (Debit, barbe).
+   Top Cash + Particulars Bank: Cash kome, Bank bare.
+   Top Bank + Particulars Cash: Bank kome, Cash bare.
+   Old vouchers: entries unchanged. Edit display is remapped from the
+   entries themselves (single Credit -> Account, Debit lines ->
+   Particulars), so saving an old Contra keeps the same Dr/Cr.
+   Legacy multi-Credit Contra (one Debit Account, many Credit
+   Particulars) cannot fit one Account, so that edit keeps the old
+   mapping/labels and saves unchanged. Day-End Sync Contra entries
+   (deposit Dr Bank/Cr Cash, withdrawal Dr Cash/Cr Bank) are not
+   touched; editing one shows Account = Credit side, save = same. */
+(function(){
+function isContra28(){return vf&&vf.type==="Contra"&&vf.mode==="single"}
+function legacyMulti(){return !!(vf&&vf.contraLegacyMulti)}
+/* Posting: Dr Particulars lines, Cr Account (legacy multi: old way) */
+const _build28=vfBuildEntries;
+vfBuildEntries=function(){
+ if(!isContra28())return _build28();
+ if(window.vfSyncDom)vfSyncDom();
+ const parts=(vf.parts||[]).filter(x=>x.ledger&&+x.amount);
+ const amt=parts.reduce((t,x)=>t+(+x.amount),0);
+ const entries=[];
+ if(legacyMulti()){
+  entries.push({ledger:vf.toAcc,amount:-amt,bills:[]});
+  parts.forEach(x=>entries.push({ledger:x.ledger,amount:+x.amount,bills:[]}));
+ }else{
+  parts.forEach(x=>entries.push({ledger:x.ledger,amount:-x.amount,bills:[]}));
+  entries.push({ledger:vf.toAcc,amount:amt,bills:[]});
+ }
+ return{entries:entries.filter(e=>e.ledger&&Math.abs(e.amount)>0.0005),inventory:[]}};
+/* Edit load: remap display from entries, money direction same */
+const _form28=voucherForm;
+voucherForm=function(type,id){_form28(type,id);if(!vf)return;
+ if(vf.type!=="Contra"){return}
+ vf.contraLegacyMulti=false;
+ if(id&&vf.mode==="single"){
+  const v=findVoucher(id);
+  if(v){
+   const dr=v.entries.filter(e=>e.amount<0),cr=v.entries.filter(e=>e.amount>0);
+   if(cr.length===1&&dr.length>=1){
+    vf.toAcc=cr[0].ledger;
+    vf.parts=dr.map(e=>({ledger:e.ledger,amount:-e.amount}));
+    vf.fromAcc=(vf.parts[0]||{}).ledger||"";vf.party="";
+   }else if(dr.length===1&&cr.length>1){
+    vf.contraLegacyMulti=true;
+    vf.toAcc=dr[0].ledger;
+    vf.parts=cr.map(e=>({ledger:e.ledger,amount:e.amount}));
+    vf.fromAcc=(vf.parts[0]||{}).ledger||"";vf.party="";
+   }else if(dr.length>1&&cr.length>1){
+    vf.mode="double";
+    vf.lines=v.entries.map(e=>({ledger:e.ledger,
+     dr:e.amount<0?-e.amount:"",cr:e.amount>0?e.amount:"",
+     dc:e.amount<0?"By":"To"}));
+   }
+   renderVoucherForm();
+  }
+ }};
+/* Labels + note flip (legacy multi edit keeps old labels) */
+const _render28=renderVoucherForm;
+renderVoucherForm=function(){_render28();if(!isContra28()||legacyMulti())return;
+ document.querySelectorAll(".vch-body .vch-lbl").forEach(el=>{
+  if(el.textContent.trim()==="Account (Debit)")el.textContent="Account (Credit)"});
+ document.querySelectorAll(".vch-tbl th").forEach(el=>{
+  if(el.textContent.trim()==="Particulars (Credit)")el.textContent="Particulars (Debit)"});
+ const note=document.querySelector(".contra-note");
+ if(note)note.textContent="Cash / Bank transfer only — money goes from Account (Credit) to Particulars (Debit).";
+ if(window.vfUpdateProjBal)vfUpdateProjBal()};
+/* Live Cur Bal: Account kombe, Particulars barbe */
+const _proj28=window.vfUpdateProjBal;
+window.vfUpdateProjBal=function(){
+ if(!isContra28()){if(_proj28)_proj28();return}
+ const total=(vf.parts||[]).reduce((s,p)=>s+(p.ledger?(+p.amount||0):0),0);
+ document.querySelectorAll(".vch-body .curbal[data-proj-role]").forEach(el=>{
+  const role=el.dataset.projRole;let name="",delta=0;
+  if(role==="account"){name=vf.toAcc||"";delta=legacyMulti()?-total:total}
+  else{const m=role.match(/^part-(\d+)$/);if(!m)return;
+   const p=vf.parts[+m[1]];if(!p||!p.ledger)return;
+   name=p.ledger;delta=legacyMulti()?(+p.amount||0):-(+p.amount||0)}
+  if(!name||!S.ledgers[name])return;
+  let old=0;
+  if(vf.id){const v=findVoucher(vf.id);
+   if(v)old=v.entries.filter(e=>e.ledger===name).reduce((s,e)=>s+e.amount,0)}
+  const b=ledgerBalanceNow(name)-old+delta;
+  const amt=b===0?"0.00":fmt(Math.abs(b))+" "+(b<0?"Dr":"Cr");
+  el.innerHTML="Cur Bal : "+amt+(delta!==0?' <span class="after-entry">(after entry)</span>':"");
+ })};
+/* Direction flag on saved Contra (entries themselves stay the truth) */
+const _save28=saveVoucher;
+saveVoucher=function(){
+ const wasContra=isContra28(),legacy=legacyMulti();
+ const id=vf?vf.id:null,before=new Set(S.vouchers.map(v=>v.id));
+ _save28();
+ if(!wasContra)return;
+ const v=id?findVoucher(id):S.vouchers.find(v=>!before.has(v.id));
+ if(v&&v.type==="Contra"){
+  v.contraDir=legacy?"account-debit":"account-credit";save()}};
 })();
 </script>
