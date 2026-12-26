@@ -1440,7 +1440,7 @@ function viewOutstanding(){const bills=outstandingBills();
 
 /* ---------- Tally XML import (chunked, UTF-8 / UTF-16) ---------- */
 
-/* Day-End Sync pull side: Sheba Sales apex_sync_vouchers (status accepted -> posted) */
+/* Day-End Sync pull side: Sheba Sales apex_sync_vouchers (status pending/accepted -> posted) */
 const SYNC_URL='https://pdemcgpewxzwebukrato.supabase.co'; /* Tally Supabase project (separate) */
 const SYNC_KEY='sb_publishable_6NkCjDFLUzy00g1HC1O3Xg_GHQ6Xrco';
 let syncRows=[],syncToken='';
@@ -1587,7 +1587,7 @@ async function syncFetch(){const m=$("syncMsg");m.innerHTML='<p class="muted">Fe
   if(!syncToken){if(!em||!pw)throw new Error("Admin email and password required.");
    const r=await fetch(SYNC_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SYNC_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:em,password:pw})});
    const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||'Login failed');syncToken=j.access_token}
-  const r=await fetch(SYNC_URL+"/rest/v1/apex_sync_vouchers?status=eq.accepted&office=eq.cox&order=voucher_date,voucher_no&select=id,voucher_date,voucher_no,voucher,status",
+  const r=await fetch(SYNC_URL+"/rest/v1/apex_sync_vouchers?status=in.(pending,accepted)&office=eq.cox&order=voucher_date,voucher_no&select=id,voucher_date,voucher_no,voucher,status",
    {headers:{apikey:SYNC_KEY,Authorization:'Bearer '+syncToken}});
   const j=await r.json();if(!r.ok)throw new Error(j.message||'Fetch failed');
   syncRows=j;const posted=new Set([...(S.syncPosted||[]),...S.vouchers.map(v=>v.syncId).filter(Boolean)]);
@@ -1626,8 +1626,8 @@ async function syncAccept(){if(!syncRows.length)return;
 async function syncRemoteReset(ids){if(!syncToken||!ids.length)return 'Local reset done. Login and Fetch to bring vouchers again.';
  try{const r=await fetch(SYNC_URL+'/rest/v1/apex_sync_vouchers?id=in.('+ids.join(',')+')',
   {method:'PATCH',headers:{apikey:SYNC_KEY,Authorization:'Bearer '+syncToken,'Content-Type':'application/json',Prefer:'return=minimal'},
-   body:JSON.stringify({status:'accepted',updated_at:new Date().toISOString()})});
-  return r.ok?'Reset in Sheba Sales too — Fetch will bring the same vouchers again.':'Local reset done; resetting in Sheba Sales failed (permission). Fetch may not bring them back until status is accepted there.';
+   body:JSON.stringify({status:'pending',updated_at:new Date().toISOString()})});
+  return r.ok?'Reset in Sheba Sales too — Fetch will bring the same vouchers again.':'Local reset done; resetting in Sheba Sales failed (permission). Fetch may not bring them back until status is pending there.';
  }catch(e){return 'Local reset done; resetting in Sheba Sales failed (network).'}}
 async function syncReset(){const synced=S.vouchers.filter(v=>v.syncId);
  const ids=[...new Set([...synced.map(v=>v.syncId),...(S.syncPosted||[])])];
@@ -2507,7 +2507,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.33";
+const APP_VERSION="2.8.34";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
