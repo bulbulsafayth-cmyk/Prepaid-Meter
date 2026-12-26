@@ -510,15 +510,19 @@ function openDayBook(){const t=dhakaToday();
    Receipt, Journal, Sales, Purchase on top; other types after, grouped.
    Within a type: date, then voucher number. */
 const DB_TYPE_ORDER={"Contra":0,"Payment":1,"Receipt":2,"Journal":3,"Sales":4,"Purchase":5};
-/* Tally Day Book row: Particulars = main ledger (Contra Cash/Bank, Payment
-   expense/company, Receipt party, Journal Trade Promotion debit ledger,
-   Sales retailer-brand, Purchase supplier); voucher total goes in the
-   Debit or Credit column matching that ledger's side, other side blank. */
+/* Tally Day Book row: Particulars = main ledger (Payment expense/company,
+   Receipt party, Journal Trade Promotion debit ledger, Sales retailer-brand,
+   Purchase supplier); voucher total goes in the Debit or Credit column
+   matching that ledger's side, other side blank.
+   Contra is the exception (Afia Tally screenshot 2026-12-26): Tally shows
+   the Credit/source ledger money leaves from (deposit: Cash, withdrawal:
+   Bank, bank-to-bank: source bank) with the amount in Credit Amount. */
 function dayBookRow(v){const es=v.entries||[];
  const dr=es.filter(e=>e.amount<0),cr=es.filter(e=>e.amount>0);
  const total=Math.max(dr.reduce((t,e)=>t-e.amount,0),cr.reduce((t,e)=>t+e.amount,0));
  let main=null;
- if(v.type==="Journal")main=dr[0]||cr[0];
+ if(v.type==="Contra")main=cr.slice().sort((a,b)=>b.amount-a.amount)[0]||dr[0]||null;
+ else if(v.type==="Journal")main=dr[0]||cr[0];
  else if(v.party)main=es.find(e=>e.ledger===v.party)||null;
  if(!main)main=(["Receipt","Purchase","Credit Note"].includes(v.type)?cr[0]:dr[0])||es[0]||null;
  /* Sales/Payment party is Debit side, Receipt/Purchase party Credit side,
@@ -2557,7 +2561,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.35";
+const APP_VERSION="2.8.36";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
