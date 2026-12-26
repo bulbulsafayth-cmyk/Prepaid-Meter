@@ -506,10 +506,47 @@ function dhakaToday(){try{return new Intl.DateTimeFormat("en-CA",
    F2 or the From-To boxes then choose any other date/period. */
 function openDayBook(){const t=dhakaToday();
  dbFilter={from:t,to:t,q:"",type:""};go("daybook")}
-/* Day Book order (Afia 2026-12-25): Contra, Payment, Journal, Receipt,
-   Sales, Purchase on top; other types after, grouped by type.
+/* Day Book order (Afia Tally ERP9 screenshot 2026-12-26): Contra, Payment,
+   Receipt, Journal, Sales, Purchase on top; other types after, grouped.
    Within a type: date, then voucher number. */
-const DB_TYPE_ORDER={"Contra":0,"Payment":1,"Journal":2,"Receipt":3,"Sales":4,"Purchase":5};
+const DB_TYPE_ORDER={"Contra":0,"Payment":1,"Receipt":2,"Journal":3,"Sales":4,"Purchase":5};
+/* Tally Day Book row: Particulars = main ledger (Contra Cash/Bank, Payment
+   expense/company, Receipt party, Journal Trade Promotion debit ledger,
+   Sales retailer-brand, Purchase supplier); voucher total goes in the
+   Debit or Credit column matching that ledger's side, other side blank. */
+function dayBookRow(v){const es=v.entries||[];
+ const dr=es.filter(e=>e.amount<0),cr=es.filter(e=>e.amount>0);
+ const total=Math.max(dr.reduce((t,e)=>t-e.amount,0),cr.reduce((t,e)=>t+e.amount,0));
+ let main=null;
+ if(v.type==="Journal")main=dr[0]||cr[0];
+ else if(v.party)main=es.find(e=>e.ledger===v.party)||null;
+ if(!main)main=(["Receipt","Purchase","Credit Note"].includes(v.type)?cr[0]:dr[0])||es[0]||null;
+ /* Sales/Payment party is Debit side, Receipt/Purchase party Credit side,
+    even when the party ledger itself has no entry (full-cash sale). */
+ const partySide={"Sales":-1,"Payment":-1,"Debit Note":-1,"Receipt":1,"Purchase":1,"Credit Note":1}[v.type];
+ const particulars=(partySide&&v.party)?v.party:(main?main.ledger:(v.party||""));
+ const side=partySide||(main?Math.sign(main.amount):0);
+ const debit=side<0?total:0,credit=side>0?total:0;
+ return{particulars,debit,credit,total}}
+function dbDate(iso){const p=String(iso||"").split("-");return p.length===3?p[2]+"-"+p[1]+"-"+p[0]:iso}
+function dbForDate(iso){const p=String(iso||"").split("-");if(p.length!==3)return iso;
+ const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+ return (+p[2])+"-"+M[+p[1]-1]+"-"+p[0]}
+function dayBookTable(list){if(!list.length)return'<p class="muted">No vouchers.</p>';
+ let td=0,tc=0;const rows=list.map(v=>{const r=dayBookRow(v);td+=r.debit;tc+=r.credit;
+  return `<tr class="click dbrow" tabindex="0" data-vid="${esc(v.id)}" data-vtype="${esc(v.type)}"
+   onclick="voucherForm('${esc(v.type)}','${esc(v.id)}')"
+   onkeydown="dbRowKey(event,this)"><td style="white-space:nowrap">${dbDate(v.date)}</td>
+   <td>${esc(r.particulars)}</td><td style="white-space:nowrap">${esc(v.type)}</td>
+   <td style="white-space:nowrap">${esc(v.number||"")}</td>
+   <td class="r">${r.debit?fmt(r.debit):""}</td><td class="r">${r.credit?fmt(r.credit):""}</td></tr>`}).join("");
+ return `<div class="tblwrap"><table><thead><tr><th>Date</th><th>Particulars</th><th>Vch Type</th><th>Vch No.</th><th class="r">Debit Amount</th><th class="r">Credit Amount</th></tr></thead>
+ <tbody>${rows}</tbody><tfoot><tr><th colspan="4" style="text-align:right">Total</th>
+ <th class="r">${fmt(td)}</th><th class="r">${fmt(tc)}</th></tr></tfoot></table></div>`}
+function dbRowKey(e,tr){if(e.key==="Enter"){e.preventDefault();voucherForm(tr.dataset.vtype,tr.dataset.vid)}
+ else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
+  const rows=[...document.querySelectorAll(".dbrow")];const i=rows.indexOf(tr);
+  const n=rows[i+(e.key==="ArrowDown"?1:-1)];if(n)n.focus()}}
 function dayBookSort(list){return list.sort((a,b)=>{
  const oa=a.type in DB_TYPE_ORDER?DB_TYPE_ORDER[a.type]:6;
  const ob=b.type in DB_TYPE_ORDER?DB_TYPE_ORDER[b.type]:6;
@@ -522,15 +559,23 @@ function viewDayBook(){if(!dbFilter.from){const t=dhakaToday();
  const list=S.vouchers.filter(v=>v.date>=dbFilter.from&&v.date<=dbFilter.to&&(!dbFilter.type||v.type===dbFilter.type)&&
   (!dbFilter.q||JSON.stringify(v).toLowerCase().includes(dbFilter.q.toLowerCase())));
  dayBookSort(list);
- $("main").innerHTML=head("Day Book",list.length.toLocaleString()+" vouchers")+`
- <div class="card mb"><div class="row">
- <label>From <input type="date" class="inp" style="width:auto" value="${dbFilter.from}" onchange="dbFilter.from=this.value;go('daybook')"></label>
- <label>To <input type="date" class="inp" style="width:auto" value="${dbFilter.to}" onchange="dbFilter.to=this.value;go('daybook')"></label>
- <input class="inp" style="width:240px" placeholder="Search party, narration, number…" value="${esc(dbFilter.q)}" oninput="dbFilter.q=this.value;clearTimeout(window._dbt);window._dbt=setTimeout(()=>go('daybook'),350)">
- <select class="inp" style="width:auto" onchange="dbFilter.type=this.value;go('daybook')"><option value="">All Types</option>
+ const forTxt=dbFilter.from===dbFilter.to?"For "+dbForDate(dbFilter.from)
+  :dbForDate(dbFilter.from)+" to "+dbForDate(dbFilter.to);
+ $("main").innerHTML=`
+ <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:14px 26px 2px">
+  <h1 style="margin:0;font-size:22px">Day Book</h1>
+  <div style="font-weight:800;letter-spacing:.4px;text-transform:uppercase">${esc(company)}</div>
+  <div style="font-weight:700;white-space:nowrap">${forTxt}</div></div>
+ <div class="muted" style="margin:0 26px 10px">${list.length.toLocaleString()} vouchers</div>
+ <div class="card mb noprint" style="padding:10px 14px"><div class="row">
+ <label>From <input type="date" class="inp" style="width:auto;padding:5px 8px" value="${dbFilter.from}" onchange="dbFilter.from=this.value;go('daybook')"></label>
+ <label>To <input type="date" class="inp" style="width:auto;padding:5px 8px" value="${dbFilter.to}" onchange="dbFilter.to=this.value;go('daybook')"></label>
+ <input class="inp" style="width:220px;padding:5px 8px" placeholder="Search party, narration, number…" value="${esc(dbFilter.q)}" oninput="dbFilter.q=this.value;clearTimeout(window._dbt);window._dbt=setTimeout(()=>go('daybook'),350)">
+ <select class="inp" style="width:auto;padding:5px 8px" onchange="dbFilter.type=this.value;go('daybook')"><option value="">All Types</option>
  ${["Contra","Payment","Receipt","Journal","Sales","Purchase","Credit Note","Debit Note"].map(t=>`<option ${dbFilter.type===t?"selected":""}>${t}</option>`).join("")}</select>
- <button class="btn" onclick="voucherForm('Sales')">+ New Voucher</button></div></div>
- <div class="card">${voucherTable(list.slice(0,500))}${list.length>500?'<p class="muted">Showing first 500 — narrow the date or search.</p>':""}</div>`}
+ <button class="btn" style="padding:6px 14px" onclick="voucherForm('Sales')">+ New Voucher</button></div></div>
+ <div class="card" style="padding:10px 14px">${dayBookTable(list.slice(0,500))}${list.length>500?'<p class="muted">Showing first 500 — narrow the date or search.</p>':""}</div>`;
+ const first=document.querySelector(".dbrow");if(first&&!document.querySelector("input:focus,select:focus,textarea:focus"))first.focus({preventScroll:true})}
 function findVoucher(id){return S.vouchers.find(v=>v.id===id)}
 function viewVoucher(id){const v=findVoucher(id);if(!v)return;
  $("main").innerHTML=head(v.type+" Voucher "+(v.number||""),v.date+" • "+esc(v.party||""))+`
@@ -2237,9 +2282,14 @@ async function importJSONExchange(input){const f=input.files[0];if(!f)return;
   audit("Import JSON",added+" vouchers, "+dup+" duplicates");save();go("trial");
   alert("JSON import complete: "+added+" vouchers added, "+dup+" duplicates skipped.")}
  catch(e){alert("Could not import JSON: "+e.message)}input.value=""}
-function exportExcelCSV(){const list=dayBookSort(S.vouchers.filter(v=>v.date>=period.from&&v.date<=period.to));
- const csv="Date,Type,Number,Party,Narration,Debit\n"+list.map(v=>[v.date,v.type,v.number||"",v.party||"",v.narration||"",
-  v.entries.filter(e=>e.amount<0).reduce((s,e)=>s-e.amount,0)].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
+function exportExcelCSV(){const rng=(view==="daybook"&&dbFilter.from)?dbFilter:period;
+ const list=dayBookSort(S.vouchers.filter(v=>v.date>=rng.from&&v.date<=rng.to&&
+  (view!=="daybook"||(!dbFilter.type||v.type===dbFilter.type)&&
+   (!dbFilter.q||JSON.stringify(v).toLowerCase().includes(dbFilter.q.toLowerCase())))));
+ let td=0,tc=0;const rows=list.map(v=>{const r=dayBookRow(v);td+=r.debit;tc+=r.credit;
+  return[dbDate(v.date),r.particulars,v.type,v.number||"",r.debit||"",r.credit||""]});
+ rows.push(["","","","Total",td,tc]);
+ const csv="Date,Particulars,Vch Type,Vch No.,Debit Amount,Credit Amount\n"+rows.map(row=>row.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
  download(company.replace(/\s+/g,"-")+"-DayBook.csv",csv,"text/csv");audit("Export Excel CSV",list.length+" vouchers");save()}
 async function importLedgersCSV(input){const f=input.files[0];if(!f)return;
  try{const rows=(await f.text()).split(/\r?\n/).filter(r=>r.trim());let n=0;
@@ -2507,7 +2557,7 @@ function handleSeqKey(e){
 loadCompany();
 
 /* Auto-update (Electron bridge; data stays in IndexedDB on this PC) */
-const APP_VERSION="2.8.34";
+const APP_VERSION="2.8.35";
 function toast(msg,ms){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||4500)}
 async function checkForUpdate(manual){
   if(window.shebaUpdater&&window.shebaUpdater.check){
